@@ -1,0 +1,6 @@
+{
+  "S07": {
+    "duplicate_of": "S03",
+    "reason": "Returned identical results to S03 in every comparable search (see EXPLORATION.md). Merged for analytics; kept in raw data."
+  }
+}

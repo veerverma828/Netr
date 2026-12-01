@@ -1,18 +1,24 @@
 # Part 2: QuickShelf pipeline for Peakfuel
 
-**Status: in progress.** Built so far: the mock is set up and its behaviour has been measured
-([EXPLORATION.md](EXPLORATION.md)). The crawler, storage, checks, page and ask-box are not
-built yet. Sections marked *to write* are required by the brief and are filled in as each
+**Status: in progress.** Built so far: the mock's behaviour has been measured
+([EXPLORATION.md](EXPLORATION.md)), the crawler (resumable) and the storage layer. The checks,
+page and ask-box are not built yet. Sections marked *to write* are required by the brief and are filled in as each
 piece is finished.
 
 ## How to run it
-*To write once the pieces exist.* Today, only the mock runs:
+Python 3.10+. Built and tested on 3.14.
 
 ```powershell
-python quickshelf_mock.py
+pip install -r requirements.txt
+python quickshelf_mock.py            # terminal 1: the fake platform on http://127.0.0.1:8765
+python crawl.py                      # terminal 2: about 13 minutes; safe to stop (Ctrl+C) and run again
+python build.py                      # turns the crawl into tables and views (a second)
+python -m unittest discover -s tests -t .
 ```
 
-It serves `http://127.0.0.1:8765` (Python 3.10+, standard library only).
+`crawl.py` and `build.py` both write `data/quickshelf.db`. Useful options: `crawl.py --days 2026-11-14`
+for one day, `--retry-unavailable` to retry pages that failed with 502 earlier. The page and ask-box
+are *to write*.
 
 ## Main choices and why
 
@@ -21,9 +27,25 @@ Python for everything, with SQLite for storage and one plain HTML page. One lang
 no database server to set up, and short enough to explain and change live.
 *The ask-box model choice and key handling are to write.*
 
+### Storage: one SQLite file, raw data kept apart from derived data
+`data/quickshelf.db` holds three layers, so every number can be traced back to a response:
+
+| Layer | Tables | Rule |
+|---|---|---|
+| Raw | `fetches` (each response exactly as returned), `attempts` (every try, including failures), `runs`, `catalog` | Written only by the crawler, never edited |
+| Derived | `stores`, `keywords`, `products`, `serp_items`, `serp_coverage`, `build_info` | Rebuilt from the raw layer by `build.py`, in one transaction, safe to repeat |
+| Views | `v_stores`, `v_serp_items`, `v_serp_coverage` | **The only thing analytics may read.** They hold the S07 merge |
+
+`serp_coverage` has a row for every store × keyword × day with a status: `complete`, `partial`
+(some pages missing; `measured_through` says how many top positions were read), `empty` (the
+platform said zero results) or `not_measured` (page 1 never read; `total` is NULL, not 0).
+In the current crawl: 1,891 complete, 70 empty (`matcha powder` in Pune) and 55 partial
+(5 stores on 9 November, positions 1-8 only).
+
 ### Store `S07` is merged into `S03`
-`S03` ("Indiranagar") and `S07` ("Indiranagar 100ft Rd") returned identical results in all
-159 comparable searches: same products, prices, stock and ad slots. Counting both would
+`S03` ("Indiranagar") and `S07` ("Indiranagar 100ft Rd") returned identical results on every
+page both were crawled (159 of 159 page-1 searches in exploration, 476 of 476 pages in the full
+crawl): same products, prices, stock and ad slots. Counting both would
 double-count Indiranagar in every Bengaluru number.
 
 - **Raw database:** both stores are kept exactly as crawled, with `S07` flagged as duplicate
