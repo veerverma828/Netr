@@ -1,8 +1,9 @@
 # Part 2: QuickShelf pipeline for Peakfuel
 
 **Status: in progress.** Built so far: the mock's behaviour has been measured
-([EXPLORATION.md](EXPLORATION.md)), the crawler (resumable), the storage layer, the checks and the page. The ask-box
-is not built yet. Sections marked *to write* are required by the brief and are filled in as each
+([EXPLORATION.md](EXPLORATION.md)), the crawler (resumable), the storage layer, the checks, the page and the ask-box.
+The ask-box has never been run against the live Groq service (no key was available while
+building); everything else it depends on is tested. Sections marked *to write* are required by the brief and are filled in as each
 piece is finished.
 
 ## How to run it
@@ -14,20 +15,24 @@ python quickshelf_mock.py            # terminal 1: the fake platform on http://1
 python crawl.py                      # terminal 2: about 13 minutes; safe to stop (Ctrl+C) and run again
 python build.py                      # turns the crawl into tables and views (a second)
 python check.py                      # judges whether the data can be trusted, lists what was not measured
-python server.py                     # the morning page at http://127.0.0.1:8000
+python server.py                     # the morning page and ask-box at http://127.0.0.1:8000
+python eval.py tools                 # how we know the ask-box is right (no key needed)
+python eval.py local                 # golden questions through the no-key fallback
 python -m unittest discover -s tests -t .
 ```
 
 `crawl.py` and `build.py` both write `data/quickshelf.db`. Useful options: `crawl.py --days 2026-11-14`
-for one day, `--retry-unavailable` to retry pages that failed with 502 earlier. The ask-box is
-*to write*.
+for one day, `--retry-unavailable` to retry pages that failed with 502 earlier. The ask-box uses a
+language model if `GROQ_API_KEY` is set (set it in your own terminal, never in a file or chat) and a
+built-in rule-based fallback otherwise. `GROQ_MODEL` overrides the model.
 
 ## Main choices and why
 
 ### Stack
 Python for everything, with SQLite for storage and one plain HTML page. One language and
-no database server to set up, and short enough to explain and change live.
-*The ask-box model choice and key handling are to write.*
+no database server to set up, and short enough to explain and change live. The ask-box uses the
+official `groq` SDK (key from `GROQ_API_KEY`, model from `GROQ_MODEL`, default `llama-3.3-70b-versatile`,
+which Groq's tool-use docs list as supporting tool and parallel tool calls) and works without a key.
 
 ### Storage: one SQLite file, raw data kept apart from derived data
 `data/quickshelf.db` holds three layers, so every number can be traced back to a response:
@@ -113,6 +118,54 @@ both sponsored slots. Our own ads did not change, and `P001` (Chocolate Protein 
 out of stock for 4 days in Jayanagar and Whitefield but those stores did not fall more than the rest.
 I recomputed the headline shares, the windows' change, one loss and the stock runs with plain SQL
 instead of the metrics module, and they matched.
+
+### The ask-box: answers from tools, checked figure by figure
+A brand manager types a question; the answer comes with a "How we know" panel listing every data
+lookup and its result, and a verdict on the figures. Design in order of importance:
+
+1. **The model cannot query the data.** It may only call six typed functions (`pipeline/ask_tools.py`)
+   over the same `Metrics` the page uses, so the page and the chat cannot disagree. No SQL, and no
+   arithmetic left to the model: changes and shares come back already worked out, rounded once.
+   Named periods (`yesterday`, `this_week`, ...) are resolved by code, because "this week" is the
+   classic place a model picks the wrong dates. Store, city and keyword arguments are enums taken from the data.
+2. **Every figure is checked** (`pipeline/grounding.py`). Each number in an answer must equal a
+   tool-result number rounded the same way. If not, the model is sent back once to fix it; if it still
+   fails, the answer is shown **with a warning naming the figures**, never silently. A second check
+   catches "up 4.5 points" when the data says down 4.5.
+3. **Trust carries through.** A day the checks do not trust comes back as "not trusted", never zero;
+   the system prompt requires the answer to say so. Questions about sales, clicks, forecasts or other
+   companies' reasons are declined.
+4. **No silent downgrade.** With no `GROQ_API_KEY` a rule-based fallback answers (and says so on the
+   page). A key that is set but refused or failing is reported as an error, not quietly replaced.
+
+**What the figure check does not prove.** It shows a number is real, not that it answers the question
+asked, and it does not judge wording ("caused by"). Its rule is deliberately simple: it checks figures
+with a %, "points" or "slots", any decimal, and whole numbers of 100 or more, and ignores dates, ids
+and small plain numbers like "7 days". The evaluation below found the gap in practice.
+
+**How I know it is right** (`python eval.py ...`; expected figures come from `evals/truth.py`, plain SQL
+that shares no code with the app; 33 golden questions across visibility, competitors, losses, stock,
+data quality, things that must be declined, and an ambiguous one):
+
+| Check | Result |
+|---|---|
+| Tools return every figure a correct answer needs, for all 26 question plans | 26 of 26 |
+| Checker accepts the true figure / flags a corrupted one | 32 of 32 / 32 of 32 |
+| Checker flags a flipped direction on a real change | yes |
+| No-key fallback on the golden questions it was built alongside | 33 of 33 |
+| No-key fallback on 15 reworded questions it was **not** built for | **9 of 15** |
+| Live Groq model on the golden questions | **not run yet**; `python eval.py groq` |
+
+The 33 of 33 only shows the fallback is consistent with its own rules. The reworded set is the
+honest number. Its first run (`evals/report_local_heldout_first_run.md`) was 9 of 15 and exposed a real
+flaw: two questions it should have declined ("How many rupees did protein bar earn us?") got another
+question's real protein bar numbers. The figure check could not catch that. I fixed the rule and
+re-ran: still 9 of 15, but none are answered with another question's numbers, and **no answer in any
+run stated an unverified figure**. After that fix the reworded set is no longer a clean test. I also
+widened the grader's list of refusal phrases after seeing two correct refusals fail it. The
+remaining failures are omissions (no tool called, or a generic "here is what I can answer"), not
+wrong answers. The language model is expected to do better on wording; that is unmeasured until
+the live run, which asks before using your Groq quota.
 
 ### Store `S07` is merged into `S03`
 `S03` ("Indiranagar") and `S07` ("Indiranagar 100ft Rd") returned identical results on every

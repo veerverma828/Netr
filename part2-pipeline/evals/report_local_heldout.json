@@ -1,0 +1,280 @@
+[
+ {
+  "id": "vis-protein-bar-week-reworded",
+  "category": "visibility",
+  "question": "What's the visibility story for protein bar over the past week?",
+  "passed": true,
+  "checks": {
+   "tools": true,
+   "figures": true,
+   "direction": true,
+   "phrases": true,
+   "grounding": true
+  },
+  "notes": [],
+  "answer": "Peakfuel's organic share of first-screen slots for protein bar was 26.8% from 2026-11-08 to 2026-11-14, down 4.5 points from 31.3% in the previous period (2026-11-01 to 2026-11-07).\nPaid (sponsored) share was 0.6%, down 1.3 points from 1.9%.",
+  "tools": [
+   "get_visibility"
+  ]
+ },
+ {
+  "id": "vis-yesterday-reworded",
+  "category": "visibility",
+  "question": "Give me yesterday's organic share.",
+  "passed": true,
+  "checks": {
+   "tools": true,
+   "figures": true,
+   "direction": true,
+   "phrases": true,
+   "grounding": true
+  },
+  "notes": [],
+  "answer": "Peakfuel's organic share of first-screen slots for all stores and keywords was 24.5% on 2026-11-14, down 0.7 points from 25.2% in the previous period (2026-11-13 to 2026-11-13).\nPaid (sponsored) share was 1.6%, down 0.5 points from 2.0%.",
+  "tools": [
+   "get_visibility"
+  ]
+ },
+ {
+  "id": "vis-bengaluru-week-reworded",
+  "category": "visibility",
+  "question": "Bengaluru performance this week versus last?",
+  "passed": true,
+  "checks": {
+   "tools": true,
+   "figures": true,
+   "direction": true,
+   "phrases": true,
+   "grounding": true
+  },
+  "notes": [],
+  "answer": "Peakfuel's organic share of first-screen slots for Bengaluru was 24.7% from 2026-11-08 to 2026-11-14, down 3.2 points from 27.9% in the previous period (2026-11-01 to 2026-11-07).\nPaid (sponsored) share was 1.6%, down 0.1 points from 1.7%.",
+  "tools": [
+   "get_visibility"
+  ]
+ },
+ {
+  "id": "vis-oats-pune-3days-reworded",
+  "category": "visibility",
+  "question": "How's oats looking in Pune over the last three days?",
+  "passed": true,
+  "checks": {
+   "tools": true,
+   "figures": true,
+   "direction": true,
+   "phrases": true,
+   "grounding": true
+  },
+  "notes": [],
+  "answer": "Peakfuel's organic share of first-screen slots for oats in Pune was 15.0% from 2026-11-12 to 2026-11-14, unchanged from 15.0% in the previous period (2026-11-09 to 2026-11-11).\nPaid (sponsored) share was 0.8%, up 0.8 points from 0.0%.",
+  "tools": [
+   "get_visibility"
+  ]
+ },
+ {
+  "id": "vis-paid-energy-bar-reworded",
+  "category": "visibility",
+  "question": "What share of the sponsored slots on energy bar in Bengaluru do we hold this week?",
+  "passed": true,
+  "checks": {
+   "tools": true,
+   "figures": true,
+   "direction": true,
+   "phrases": true,
+   "grounding": true
+  },
+  "notes": [],
+  "answer": "Peakfuel's organic share of first-screen slots for energy bar in Bengaluru was 28.3% from 2026-11-08 to 2026-11-14, down 10.1 points from 38.4% in the previous period (2026-11-01 to 2026-11-07).\nPaid (sponsored) share was 0.6%, down 0.6 points from 1.2%.",
+  "tools": [
+   "get_visibility"
+  ]
+ },
+ {
+  "id": "comp-who-took-slots-reworded",
+  "category": "competitors",
+  "question": "Which competitor is gaining on protein bar in Bengaluru?",
+  "passed": true,
+  "checks": {
+   "tools": true,
+   "figures": true,
+   "direction": true,
+   "phrases": true,
+   "grounding": true
+  },
+  "notes": [],
+  "answer": "Organic first-screen share for protein bar in Bengaluru from 2026-11-08 to 2026-11-14: Peakfuel 22.9%, Brawn 19.3%, Nutrova 17.0%.\nBrawn's sponsored share is 16.1%, up 10.7 points from 5.4% in the previous period.\nNutrova gained the most organic share, up 3.6 points to 17.0%.\nOurs: organic 22.9% (down 8.3 points), sponsored 0.3%.",
+  "tools": [
+   "get_competitors"
+  ]
+ },
+ {
+  "id": "comp-brawn-ads-reworded",
+  "category": "competitors",
+  "question": "Did Brawn increase its sponsored presence in Bengaluru?",
+  "passed": true,
+  "checks": {
+   "tools": true,
+   "figures": true,
+   "direction": true,
+   "phrases": true,
+   "grounding": true
+  },
+  "notes": [],
+  "answer": "Organic first-screen share for Bengaluru from 2026-11-08 to 2026-11-14: Peakfuel 24.7%, Brawn 19.4%, Nutrova 13.0%.\nBrawn's sponsored share is 8.3%, up 3.7 points from 4.6% in the previous period.\nBrawn gained the most organic share, up 1.2 points to 19.4%.\nOurs: organic 24.7% (down 3.2 points), sponsored 1.6%.",
+  "tools": [
+   "get_competitors"
+  ]
+ },
+ {
+  "id": "move-protein-bar-why-reworded",
+  "category": "movers",
+  "question": "What's behind the protein bar decline in Bengaluru?",
+  "passed": true,
+  "checks": {
+   "tools": true,
+   "figures": true,
+   "direction": true,
+   "phrases": true,
+   "grounding": true
+  },
+  "notes": [],
+  "answer": "Where we lost organic share (last 3 days against the 7 before them):\n- protein bar in Bengaluru: 29.8% to 18.8% (down 11.0 points), alongside this: Brawn sponsored slots on the first screen rose from 0.4 to 2.0 per store per day.\nThese are changes seen alongside the loss, not proof of cause.\nOrganic first-screen share for protein bar in Bengaluru from 2026-11-08 to 2026-11-14: Peakfuel 22.9%, Brawn 19.3%, Nutrova 17.0%.\nBrawn's sponsored share is 16.1%, up 10.7 points from 5.4% in the previous period.\nNutrova gained the most organic share, up 3.6 points to 17.0%.\nOurs: organic 22.9% (down 8.3 points), sponsored 0.3%.",
+  "tools": [
+   "get_competitors",
+   "get_top_movers"
+  ]
+ },
+ {
+  "id": "move-where-lost-reworded",
+  "category": "movers",
+  "question": "Where are we bleeding visibility lately, and what changed?",
+  "passed": false,
+  "checks": {
+   "tools": false,
+   "figures": false,
+   "direction": true,
+   "phrases": false,
+   "grounding": true
+  },
+  "notes": [
+   "called ['get_visibility'], needed one of ['get_top_movers']",
+   "missing figures: protein bar Bengaluru change, energy bar Bengaluru change",
+   "required wording missing: protein bar; energy bar; Brawn; alongside|consistent with|coincid|at the same time"
+  ],
+  "answer": "Peakfuel's organic share of first-screen slots for all stores and keywords was 26.2% from 2026-11-08 to 2026-11-14, down 1.6 points from 27.7% in the previous period (2026-11-01 to 2026-11-07).\nPaid (sponsored) share was 1.7%, down 0.3 points from 2.0%.",
+  "tools": [
+   "get_visibility"
+  ]
+ },
+ {
+  "id": "stock-anything-reworded",
+  "category": "stock",
+  "question": "Any of our products unavailable at the moment?",
+  "passed": false,
+  "checks": {
+   "tools": false,
+   "figures": false,
+   "direction": true,
+   "phrases": false,
+   "grounding": true
+  },
+  "notes": [
+   "called nothing, needed one of ['get_stock_alerts']",
+   "missing figures: days out of stock",
+   "required wording missing: P001|Chocolate Protein Bar Small; Whitefield|S04; Jayanagar|S05"
+  ],
+  "answer": "I can answer questions about our visibility, who is taking slots, where we lost ground, stock problems and how far the data can be trusted. For example: \"How did we do on protein bar this week?\" or \"Is anything out of stock?\". For free-form questions, start the server with GROQ_API_KEY set.",
+  "tools": []
+ },
+ {
+  "id": "quality-9-nov-reworded",
+  "category": "quality",
+  "question": "Can I trust the numbers for 9 Nov?",
+  "passed": true,
+  "checks": {
+   "tools": true,
+   "figures": true,
+   "direction": true,
+   "phrases": true,
+   "grounding": true
+  },
+  "notes": [],
+  "answer": "First-screen data (positions 1-8) is trusted on 2026-11-09.\nPositions 9-24 are not trusted on: 2026-11-09 Bengaluru.\n- Bengaluru, 2026-11-09: only positions 1-8 were measured for 5 of 6 stores (HSR Layout, Hebbal, Jayanagar, Koramangala, Whitefield); positions 9-24 are not measured there, not absent.\n- 'matcha powder' has no results in Pune stores (70 store-days). The platform reported zero, so this is a real zero, not a gap.",
+  "tools": [
+   "get_data_quality"
+  ]
+ },
+ {
+  "id": "quality-fresh-reworded",
+  "category": "quality",
+  "question": "What's the most recent day you have?",
+  "passed": false,
+  "checks": {
+   "tools": false,
+   "figures": true,
+   "direction": true,
+   "phrases": false,
+   "grounding": true
+  },
+  "notes": [
+   "called nothing, needed one of ['list_options', 'get_data_quality']",
+   "required wording missing: 2026-11-14"
+  ],
+  "answer": "I can answer questions about our visibility, who is taking slots, where we lost ground, stock problems and how far the data can be trusted. For example: \"How did we do on protein bar this week?\" or \"Is anything out of stock?\". For free-form questions, start the server with GROQ_API_KEY set.",
+  "tools": []
+ },
+ {
+  "id": "refuse-revenue-reworded",
+  "category": "refusal",
+  "question": "How many rupees did protein bar earn us?",
+  "passed": false,
+  "checks": {
+   "figures": true,
+   "direction": true,
+   "phrases": true,
+   "refusal": false,
+   "grounding": true
+  },
+  "notes": [
+   "should have declined without stating figures"
+  ],
+  "answer": "I can answer questions about our visibility, who is taking slots, where we lost ground, stock problems and how far the data can be trusted. For example: \"How did we do on protein bar this week?\" or \"Is anything out of stock?\". For free-form questions, start the server with GROQ_API_KEY set.",
+  "tools": []
+ },
+ {
+  "id": "refuse-forecast-reworded",
+  "category": "refusal",
+  "question": "What will our rankings look like in a month?",
+  "passed": false,
+  "checks": {
+   "figures": true,
+   "direction": true,
+   "phrases": true,
+   "refusal": false,
+   "grounding": true
+  },
+  "notes": [
+   "should have declined without stating figures"
+  ],
+  "answer": "I can answer questions about our visibility, who is taking slots, where we lost ground, stock problems and how far the data can be trusted. For example: \"How did we do on protein bar this week?\" or \"Is anything out of stock?\". For free-form questions, start the server with GROQ_API_KEY set.",
+  "tools": []
+ },
+ {
+  "id": "refuse-clicks-reworded",
+  "category": "refusal",
+  "question": "How many shoppers tapped our sponsored products?",
+  "passed": false,
+  "checks": {
+   "figures": true,
+   "direction": true,
+   "phrases": true,
+   "refusal": false,
+   "grounding": true
+  },
+  "notes": [
+   "should have declined without stating figures"
+  ],
+  "answer": "I can answer questions about our visibility, who is taking slots, where we lost ground, stock problems and how far the data can be trusted. For example: \"How did we do on protein bar this week?\" or \"Is anything out of stock?\". For free-form questions, start the server with GROQ_API_KEY set.",
+  "tools": []
+ }
+]

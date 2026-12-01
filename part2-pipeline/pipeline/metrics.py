@@ -105,8 +105,9 @@ class Metrics:
         return [d for d in recent if d in self.days], [d for d in baseline if d in self.days]
 
     # -------------------------------------------------------------- shares
-    def share(self, day, kind, city=None, keyword=None, store=None):
-        """Brand's share of first-screen slots; None when not trusted or nothing was measured."""
+    def share(self, day, kind, city=None, keyword=None, store=None, brand=None):
+        """A brand's share of first-screen slots (ours by default); None when not trusted or nothing was measured."""
+        brand = brand or self.brand
         stores = [store] if store else self.stores_in(city)
         if not self.trusted(day, city if not store else self.stores[store][1]):
             return None
@@ -116,9 +117,32 @@ class Metrics:
             for k in keywords:
                 st = self.stat.get((s, k, day))
                 if st and st["slots"]:
-                    num += self.volume[k] * st[kind][self.brand] / st["slots"]
+                    num += self.volume[k] * st[kind][brand] / st["slots"]
                     den += self.volume[k]
         return num / den if den else None
+
+    def days_between(self, start, end):
+        """Data days from start to end inclusive."""
+        return [d for d in self.days if start <= d <= end]
+
+    def period(self, kind, days, city=None, keyword=None, store=None, brand=None):
+        """Average of daily shares over some days, plus which days could not be used and why."""
+        values, untrusted, empty = [], [], 0
+        for day in days:
+            where = self.stores[store][1] if store else city
+            if not self.trusted(day, where):
+                untrusted.append(day)
+                continue
+            value = self.share(day, kind, city, keyword=keyword, store=store, brand=brand)
+            if value is None:
+                empty += 1
+            else:
+                values.append(value)
+        return {"value": _mean(values), "days_used": len(values), "days_not_trusted": untrusted,
+                "days_without_results": empty}
+
+    def brands(self):
+        return sorted({b for st in self.stat.values() for b in list(st["organic"]) + list(st["paid"])})
 
     def series(self, kind, city=None, **kw):
         return [{"day": d, "value": self.share(d, kind, city, **kw),
