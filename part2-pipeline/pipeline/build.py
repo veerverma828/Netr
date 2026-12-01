@@ -21,6 +21,8 @@ MIN_COMPARABLE_PAGES = 20   # pages two stores must share before we trust "ident
 MAX_PAGES = 3
 
 DERIVED = """
+-- Verdicts describe one build's data, so a rebuild must not leave old ones behind.
+DROP TABLE IF EXISTS check_results; DROP TABLE IF EXISTS trust; DROP TABLE IF EXISTS measurement_notes;
 DROP VIEW IF EXISTS v_serp_coverage; DROP VIEW IF EXISTS v_serp_items; DROP VIEW IF EXISTS v_stores;
 DROP TABLE IF EXISTS serp_coverage; DROP TABLE IF EXISTS serp_items; DROP TABLE IF EXISTS products;
 DROP TABLE IF EXISTS keywords; DROP TABLE IF EXISTS stores; DROP TABLE IF EXISTS build_info;

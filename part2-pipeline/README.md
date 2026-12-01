@@ -1,8 +1,8 @@
 # Part 2: QuickShelf pipeline for Peakfuel
 
 **Status: in progress.** Built so far: the mock's behaviour has been measured
-([EXPLORATION.md](EXPLORATION.md)), the crawler (resumable) and the storage layer. The checks,
-page and ask-box are not built yet. Sections marked *to write* are required by the brief and are filled in as each
+([EXPLORATION.md](EXPLORATION.md)), the crawler (resumable), the storage layer and the checks. The page
+and ask-box are not built yet. Sections marked *to write* are required by the brief and are filled in as each
 piece is finished.
 
 ## How to run it
@@ -13,6 +13,7 @@ pip install -r requirements.txt
 python quickshelf_mock.py            # terminal 1: the fake platform on http://127.0.0.1:8765
 python crawl.py                      # terminal 2: about 13 minutes; safe to stop (Ctrl+C) and run again
 python build.py                      # turns the crawl into tables and views (a second)
+python check.py                      # judges whether the data can be trusted, lists what was not measured
 python -m unittest discover -s tests -t .
 ```
 
@@ -41,6 +42,33 @@ no database server to set up, and short enough to explain and change live.
 platform said zero results) or `not_measured` (page 1 never read; `total` is NULL, not 0).
 In the current crawl: 1,891 complete, 70 empty (`matcha powder` in Pune) and 55 partial
 (5 stores on 9 November, positions 1-8 only).
+
+### Checks: trust is decided before anything is shown
+`python check.py` reads only the `v_*` views and writes `check_results`, `trust` and
+`measurement_notes`. Each (day, city) gets a verdict for two metric families, because they
+depend on different pages:
+
+| Family | Uses | Needs |
+|---|---|---|
+| `first_screen` | positions 1-8 | page 1 of each search |
+| `depth` | positions 9-24 | pages 2 and 3 as well |
+
+Verdicts are `trusted`, `caveat` (a warning) or `not_trusted` (a failure). The checks:
+- **Coverage**, weighted by keyword search volume, so losing "protein bar" (92,000 searches a
+  month) counts far more than losing "matcha powder" (2,400). Page 1 passes at 99% of volume,
+  fails below 90%; full depth passes at 99%, fails below 80%.
+- **Integrity**: no repeated product in a search, consecutive positions, price above zero and
+  not above MRP (failures); sponsored flags only at the positions seen in exploration (warning).
+- **Plausibility**: a day whose out-of-stock rate is far from the city's usual (warning), and a
+  day whose first screens mostly equal the previous day's (failure: possibly stale).
+- **Build warnings**, for example a declared duplicate store that the data no longer supports.
+
+The thresholds are my judgement, set in `pipeline/checks.py`, not measured. On the current
+crawl 55 of 56 verdicts are `trusted`; the exception is Bengaluru **depth** on 9 November.
+Bengaluru's first-screen numbers that day are trusted, but any metric using positions 9-24
+would show a false drop. `measurement_notes` says this in plain words for the page and ask-box.
+
+Anything that shows numbers must read `trust` first and refuse or label what is not trusted.
 
 ### Store `S07` is merged into `S03`
 `S03` ("Indiranagar") and `S07` ("Indiranagar 100ft Rd") returned identical results on every
