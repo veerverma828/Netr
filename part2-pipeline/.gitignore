@@ -1,0 +1,6 @@
+# Local data and secrets. Never commit.
+data/
+.env
+__pycache__/
+.venv/
+*.db
