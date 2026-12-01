@@ -1,8 +1,8 @@
 # Part 2: QuickShelf pipeline for Peakfuel
 
 **Status: in progress.** Built so far: the mock's behaviour has been measured
-([EXPLORATION.md](EXPLORATION.md)), the crawler (resumable), the storage layer and the checks. The page
-and ask-box are not built yet. Sections marked *to write* are required by the brief and are filled in as each
+([EXPLORATION.md](EXPLORATION.md)), the crawler (resumable), the storage layer, the checks and the page. The ask-box
+is not built yet. Sections marked *to write* are required by the brief and are filled in as each
 piece is finished.
 
 ## How to run it
@@ -14,12 +14,13 @@ python quickshelf_mock.py            # terminal 1: the fake platform on http://1
 python crawl.py                      # terminal 2: about 13 minutes; safe to stop (Ctrl+C) and run again
 python build.py                      # turns the crawl into tables and views (a second)
 python check.py                      # judges whether the data can be trusted, lists what was not measured
+python server.py                     # the morning page at http://127.0.0.1:8000
 python -m unittest discover -s tests -t .
 ```
 
 `crawl.py` and `build.py` both write `data/quickshelf.db`. Useful options: `crawl.py --days 2026-11-14`
-for one day, `--retry-unavailable` to retry pages that failed with 502 earlier. The page and ask-box
-are *to write*.
+for one day, `--retry-unavailable` to retry pages that failed with 502 earlier. The ask-box is
+*to write*.
 
 ## Main choices and why
 
@@ -69,6 +70,49 @@ Bengaluru's first-screen numbers that day are trusted, but any metric using posi
 would show a false drop. `measurement_notes` says this in plain words for the page and ask-box.
 
 Anything that shows numbers must read `trust` first and refuse or label what is not trusted.
+
+### The page: one screen, four questions
+`python server.py` serves one page (plain HTML, inline SVG charts, no external libraries, works
+offline) from `pipeline/metrics.py`, which holds every number so the ask-box can reuse it. It
+answers the brief's four morning questions in the order a brand manager asks them:
+
+1. **How visible were we, and is it going up or down?** Peakfuel's share of first-screen slots
+   (positions 1-8), with **organic (owned) and paid (rented) kept apart**, for all stores and for
+   each city, with a 14-day line.
+2. **Where did we lose ground?** Keyword x city moves ranked by what they cost the overall share,
+   with a bar per store. Big searches count more: shares are weighted by monthly searches.
+3. **Is it a competitor, our ads or stock?** Each loss lists what changed alongside it:
+   competitor sponsored slots, competitor organic gains, our own ad changes, and our stock
+   problems (including a statement when stock does *not* explain the loss).
+4. **Is anything out of stock that shouldn't be?** Our products out of stock on every listing for
+   2+ days in a row up to the latest day. 2 days is "Watch", 3+ is "Act now".
+
+Days the checks do not trust are shown as **gaps, never as zeros**, and a banner says so.
+
+How the numbers are defined, and the choices I made (all are judgement, none are measured):
+- **Equal weight per store.** The data has no store traffic, so every store counts the same.
+- **Comparison windows:** the last 3 days against the 7 days before, **leaving out the one day
+  between**. I added that gap after seeing that Brawn's push began on 11 November, which blurred
+  the baseline and understated the change. This was tuned on the data I had; a change that starts
+  earlier inside the baseline would still be understated.
+- **Noise rule:** a move is reported only if it is more than twice its own standard error,
+  estimated from the day-to-day spread inside the two windows. On the current data this keeps the two
+  Bengaluru losses and drops moves such as Pune protein bar at -2.3 pts. With only 3 recent days the
+  estimate is itself rough.
+- **Drivers are evidence, not proof.** A competitor must add at least 0.4 sponsored slots per
+  store per day (or 0.3 organic slots and at least 40% of what we lost). Stock counts as the
+  driver only if the affected stores fell 3+ points more than the rest. A first version of the
+  organic rule was too eager (it fired on one refilled slot) and I tightened it after a test showed it.
+- **Empty searches** (zero results) are left out of the average rather than counted as 0%.
+- **Stock:** a product counts as out of stock only if every listing of it was, because
+  about 9 in 10 single out-of-stock days clear by the next day.
+
+On the current crawl the page's main finding is that Peakfuel's organic share in Bengaluru fell,
+driven by `protein bar` (-11.0 pts) and `energy bar` (-18.9 pts) from 11 November, when Brawn took
+both sponsored slots. Our own ads did not change, and `P001` (Chocolate Protein Bar Small) has been
+out of stock for 4 days in Jayanagar and Whitefield but those stores did not fall more than the rest.
+I recomputed the headline shares, the windows' change, one loss and the stock runs with plain SQL
+instead of the metrics module, and they matched.
 
 ### Store `S07` is merged into `S03`
 `S03` ("Indiranagar") and `S07` ("Indiranagar 100ft Rd") returned identical results on every

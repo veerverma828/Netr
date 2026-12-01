@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Peakfuel morning view</title>
+<style>
+  :root {
+    --bg: #f6f7f9; --card: #ffffff; --ink: #14181f; --muted: #5b6573; --line: #e3e6eb;
+    --good: #0b7a4b; --bad: #b3261e; --warn: #9a5b00; --accent: #2457d6;
+    --bad-bg: #fdecea; --warn-bg: #fff4de; --good-bg: #e6f4ec; --accent-bg: #e8eefc;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0f1218; --card: #181c24; --ink: #eef1f6; --muted: #9aa5b5; --line: #2a303b;
+      --good: #4cc38a; --bad: #ff8a80; --warn: #f0b45a; --accent: #8aa9ff;
+      --bad-bg: #3a1f1d; --warn-bg: #33280f; --good-bg: #163226; --accent-bg: #1b2745;
+    }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--ink);
+         font: 16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  main { max-width: 1040px; margin: 0 auto; padding: 16px; }
+  header { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: baseline; justify-content: space-between; margin: 8px 0 16px; }
+  h1 { font-size: 1.1rem; margin: 0; letter-spacing: .01em; }
+  h2 { font-size: .8rem; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin: 28px 0 10px; }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px; }
+  .chip { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: .8rem; font-weight: 600; }
+  .chip.trusted { background: var(--good-bg); color: var(--good); }
+  .chip.caveat { background: var(--warn-bg); color: var(--warn); }
+  .chip.not_trusted { background: var(--bad-bg); color: var(--bad); }
+  .headline { font-size: 1.3rem; line-height: 1.35; font-weight: 600; }
+  .grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); }
+  .big { font-size: 2.4rem; font-weight: 700; line-height: 1.1; }
+  .delta { font-weight: 600; font-size: .95rem; }
+  .delta.down { color: var(--bad); } .delta.up { color: var(--good); } .delta.flat { color: var(--muted); }
+  .muted { color: var(--muted); font-size: .9rem; }
+  .row { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; flex-wrap: wrap; }
+  .tag { display: inline-block; padding: 2px 9px; border-radius: 6px; font-size: .78rem; font-weight: 700; background: var(--accent-bg); color: var(--accent); }
+  .tag.competitor_ads { background: var(--bad-bg); color: var(--bad); }
+  .tag.stock { background: var(--warn-bg); color: var(--warn); }
+  .tag.unclear { background: var(--line); color: var(--muted); }
+  .loss + .loss { margin-top: 12px; }
+  .loss h3 { margin: 0; font-size: 1.05rem; }
+  .evidence { margin: 8px 0 0; padding: 0; list-style: none; }
+  .evidence li { margin: 6px 0; font-size: .92rem; }
+  .evidence li.minor { color: var(--muted); }
+  .bars { margin-top: 12px; display: grid; gap: 4px; }
+  .bar { display: grid; grid-template-columns: 110px 1fr 56px; gap: 8px; align-items: center; font-size: .82rem; }
+  .bar .track { height: 10px; background: var(--line); border-radius: 5px; overflow: hidden; }
+  .bar .fill { height: 100%; background: var(--bad); }
+  .bar .fill.up { background: var(--good); }
+  .bar .val { text-align: right; font-variant-numeric: tabular-nums; }
+  table { width: 100%; border-collapse: collapse; font-size: .92rem; }
+  th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
+  th { color: var(--muted); font-weight: 600; font-size: .78rem; text-transform: uppercase; letter-spacing: .05em; }
+  .badge { padding: 2px 8px; border-radius: 6px; font-size: .78rem; font-weight: 700; white-space: nowrap; }
+  .badge.act { background: var(--bad-bg); color: var(--bad); } .badge.watch { background: var(--warn-bg); color: var(--warn); }
+  svg.spark { width: 100%; height: 56px; display: block; margin-top: 10px; }
+  details { margin-top: 8px; } summary { cursor: pointer; color: var(--accent); font-weight: 600; }
+  details ul { margin: 8px 0 0; padding-left: 20px; } details li { margin: 4px 0; font-size: .9rem; }
+  .error { background: var(--bad-bg); color: var(--bad); }
+  footer { margin: 28px 0 8px; }
+  @media (max-width: 520px) { .big { font-size: 2rem; } .headline { font-size: 1.15rem; } .bar { grid-template-columns: 90px 1fr 50px; } }
+</style>
+</head>
+<body>
+<main>
+  <header>
+    <h1 id="title">Peakfuel on QuickShelf</h1>
+    <div><span id="asof" class="muted"></span> <span id="trustchip" class="chip"></span></div>
+  </header>
+  <div id="root"><div class="card muted">Loading…</div></div>
+</main>
+
+<script>
+const $ = (id) => document.getElementById(id);
+const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
+const pct = (v, d = 1) => (v === null || v === undefined) ? "not measured" : (v * 100).toFixed(d) + "%";
+const prettyDay = (d) => new Date(d + "T00:00:00").toLocaleDateString("en-GB", {day: "numeric", month: "short"});
+const KIND = {competitor_ads: "Competitor ads", competitor_organic: "Competitor organic gain", our_ads: "Our ads cut", stock: "Stock", unclear: "No clear driver"};
+
+function deltaHtml(points, text) {
+  if (points === null || points === undefined) return `<span class="delta flat">not enough trusted days to compare</span>`;
+  const cls = Math.abs(points) < 0.5 ? "flat" : points < 0 ? "down" : "up";
+  const arrow = cls === "flat" ? "▬" : points < 0 ? "▼" : "▲";
+  return `<span class="delta ${cls}">${arrow} ${Math.abs(points).toFixed(1)} pts</span> <span class="muted">${esc(text)}</span>`;
+}
+
+function spark(series, recent) {
+  const W = 300, H = 56, pad = 4;
+  const vals = series.map((p) => p.value).filter((v) => v !== null);
+  if (vals.length < 2) return "";
+  let lo = Math.min(...vals), hi = Math.max(...vals);
+  const span = hi - lo || 0.01; lo -= span * 0.15; hi += span * 0.15;
+  const x = (i) => pad + (i * (W - 2 * pad)) / (series.length - 1);
+  const y = (v) => H - pad - ((v - lo) / (hi - lo)) * (H - 2 * pad);
+  const shade = series.map((p, i) => recent.includes(p.day) ? i : -1).filter((i) => i >= 0);
+  let path = "", pen = false;
+  series.forEach((p, i) => {
+    if (p.value === null) { pen = false; return; }
+    path += `${pen ? "L" : "M"}${x(i).toFixed(1)},${y(p.value).toFixed(1)} `; pen = true;
+  });
+  const gaps = series.map((p, i) => p.value === null ? `<line x1="${x(i)}" x2="${x(i)}" y1="${pad}" y2="${H - pad}" stroke="var(--bad)" stroke-dasharray="2 3"><title>${prettyDay(p.day)}: not measured</title></line>` : "").join("");
+  const dots = series.map((p, i) => p.value === null ? "" : `<circle cx="${x(i).toFixed(1)}" cy="${y(p.value).toFixed(1)}" r="${i === series.length - 1 ? 3.5 : 1.8}" fill="var(--accent)"><title>${prettyDay(p.day)}: ${pct(p.value)}</title></circle>`).join("");
+  const band = shade.length ? `<rect x="${x(shade[0]) - 4}" y="0" width="${x(shade[shade.length - 1]) - x(shade[0]) + 8}" height="${H}" fill="var(--accent-bg)" rx="4"></rect>` : "";
+  return `<svg class="spark" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Organic share, last ${series.length} days">${band}${gaps}<path d="${path}" fill="none" stroke="var(--accent)" stroke-width="2" vector-effect="non-scaling-stroke"/>${dots}</svg>
+          <div class="row muted" style="font-size:.75rem"><span>${prettyDay(series[0].day)}</span><span>shaded: last 3 days</span><span>${prettyDay(series[series.length - 1].day)}</span></div>`;
+}
+
+function visibilityCard(label, v, recent) {
+  const o = v.organic, p = v.paid;
+  const name = label === "All stores" ? "All stores" : label;
+  return `<div class="card">
+    <div class="muted">${esc(name)} · organic first-screen share</div>
+    <div class="big">${pct(o.latest)}</div>
+    <div>${deltaHtml(o.delta_points, "vs the 7 days before")}</div>
+    ${spark(o.series, recent)}
+    <div class="row" style="margin-top:10px"><span class="muted">Paid (rented): <b>${pct(p.latest)}</b></span>
+      <span>${deltaHtml(p.delta_points, "")}</span></div>
+  </div>`;
+}
+
+function lossCard(l) {
+  const mainCause = l.causes.find((c) => c.kind === l.primary);
+  const others = l.causes.filter((c) => c !== mainCause);
+  const worst = Math.max(...l.stores.map((s) => Math.abs(s.delta)), 0.01);
+  const bars = l.stores.map((s) => `<div class="bar"><span>${esc(s.store)}</span><span class="track"><span class="fill ${s.delta > 0 ? "up" : ""}" style="display:block;width:${Math.min(100, Math.abs(s.delta) / worst * 100)}%"></span></span><span class="val">${(s.delta * 100).toFixed(1)}</span></div>`).join("");
+  return `<div class="card loss">
+    <div class="row"><h3>${esc(l.keyword)} · ${esc(l.city)}</h3><span class="muted">${l.volume.toLocaleString()} searches a month</span></div>
+    <div style="margin-top:6px"><b>${pct(l.before)} → ${pct(l.after)}</b> <span class="delta down">(${(l.delta * 100).toFixed(1)} pts)</span>
+      <span class="muted"> · costs ${Math.abs(l.contribution * 100).toFixed(2)} pts of the overall share</span></div>
+    <ul class="evidence">
+      ${mainCause ? `<li><span class="tag ${esc(mainCause.kind)}">${esc(KIND[mainCause.kind])}</span> ${esc(mainCause.evidence)}</li>` : `<li><span class="tag unclear">${KIND.unclear}</span> No competitor or ad change in the data explains it.</li>`}
+      ${others.map((c) => `<li class="minor"><span class="tag ${esc(c.kind)}">${esc(KIND[c.kind])}</span> ${esc(c.evidence)}</li>`).join("")}
+    </ul>
+    <div class="bars" aria-label="Change in organic share by store, points">${bars}</div>
+  </div>`;
+}
+
+function stockTable(rows) {
+  if (!rows.length) return `<div class="card muted">No Peakfuel product has been out of stock for 2 or more days in a row.</div>`;
+  return `<div class="card"><table>
+    <thead><tr><th>Status</th><th>Product</th><th>Store</th><th>Out of stock</th><th>Best position</th></tr></thead>
+    <tbody>${rows.map((r) => `<tr><td><span class="badge ${esc(r.severity)}">${r.severity === "act" ? "Act now" : "Watch"}</span></td>
+      <td>${esc(r.product)}<div class="muted">${esc(r.product_id)} · ${esc(r.keywords.join(", "))}</div></td>
+      <td>${esc(r.store)}<div class="muted">${esc(r.city)}</div></td>
+      <td>${r.days} days<div class="muted">since ${prettyDay(r.since)}</div></td><td>${r.best_position}${r.best_position <= 8 ? `<div class="muted">first screen</div>` : ""}</td></tr>`).join("")}</tbody></table>
+    <p class="muted" style="margin:10px 0 0">Out of stock means every listing of the product was. 2-day gaps are often noise, so they are only "Watch"; 3 or more days are not. "First screen" means shoppers can see it but not buy it.</p></div>`;
+}
+
+function notes(page) {
+  const by = (k) => page.notes.filter((n) => n.kind === k).map((n) => `<li>${esc(n.text)}</li>`).join("");
+  const parts = [["Not measured", by("not_measured")], ["Real zeros", by("legit_zero")], ["Freshness", by("freshness")], ["Limits of this data", by("limit")]];
+  return `<div class="card"><p style="margin:0">${esc(page.trust.text)}</p>
+    ${parts.filter(([, h]) => h).map(([t, h]) => `<details><summary>${t}</summary><ul>${h}</ul></details>`).join("")}</div>`;
+}
+
+function render(page) {
+  $("title").textContent = `${page.brand} on QuickShelf · morning view`;
+  $("asof").textContent = `Data through ${prettyDay(page.latest_day)} ${page.latest_day.slice(0, 4)}`;
+  const chip = $("trustchip");
+  chip.className = "chip " + page.trust.status;
+  chip.textContent = {trusted: "First-screen data trusted", caveat: "Trusted with caveats", not_trusted: "Some data not trusted"}[page.trust.status];
+  const v = page.visibility, labels = Object.keys(v);
+  $("root").innerHTML = `
+    <div class="card"><div class="headline">${esc(page.headline)}</div></div>
+    <h2>How visible were we? Organic is owned, paid is rented</h2>
+    <div class="grid">${labels.map((l) => visibilityCard(l, v[l], page.recent_days)).join("")}</div>
+    <h2>Where we lost ground</h2>
+    ${page.losers.length ? page.losers.map(lossCard).join("") : `<div class="card muted">No keyword in any city moved beyond normal day-to-day variation.</div>`}
+    ${page.gainers.length ? `<p class="muted">Gaining: ${page.gainers.map((g) => `${esc(g.keyword)} in ${esc(g.city)} (+${(g.delta * 100).toFixed(1)} pts)`).join(", ")}.</p>` : ""}
+    <h2>Is anything out of stock that shouldn't be?</h2>
+    ${stockTable(page.stock)}
+    <h2>What this page does not know</h2>
+    ${notes(page)}
+    <footer class="muted">Share = our slots ÷ first-screen slots (positions 1-8), averaged over stores and weighted by each keyword's monthly searches.
+      Change = last 3 days against the 7 days before them, leaving out the day in between. A move counts only if it is more than twice its normal day-to-day noise.
+      Drivers show what changed alongside a loss; they do not prove cause.</footer>`;
+}
+
+fetch("/api/page").then(async (r) => {
+  const body = await r.json();
+  if (!r.ok) throw new Error(body.error || r.statusText);
+  render(body);
+}).catch((e) => {
+  $("root").innerHTML = `<div class="card error"><b>Cannot show the page.</b><br>${esc(e.message)}</div>`;
+});
+</script>
+</body>
+</html>
