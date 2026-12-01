@@ -1,0 +1,5 @@
+# Live session data and local files. Never commit.
+captures/
+.env
+__pycache__/
+.venv/

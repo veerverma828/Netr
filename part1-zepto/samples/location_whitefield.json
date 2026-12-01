@@ -1,0 +1,13 @@
+{
+ "suggestion": "Whitefield Convention Centre & Hotel, ITPL Main Road, Vijayanagar, EPIP Zone, Whitefield, TTMC, Bengaluru, Karnataka, India",
+ "address": "120, ITPL Main Rd, Vijayanagar, EPIP Zone, Whitefield, TTMC, Bengaluru, Karnataka 560066, India",
+ "pincode_returned": "560066",
+ "pincode_expected": "560066",
+ "lat": 12.9768068,
+ "lng": 77.7263974,
+ "store_id": "7ae361e2-d507-4d10-a5c7-e8d14fded59d",
+ "secondary_store_ids": [
+  "dccddf98-bc2f-4ca7-810e-93d59cca7ec2"
+ ],
+ "resolved_at": "2026-12-01T23:00:12+05:30"
+}

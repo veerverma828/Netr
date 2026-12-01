@@ -1,0 +1,13 @@
+{
+ "suggestion": "Yelahanka New Town, Bengaluru, Karnataka, India",
+ "address": "Yelahanka New Town, Bengaluru, Karnataka, India",
+ "pincode_returned": null,
+ "pincode_expected": "560064",
+ "lat": 13.1042262,
+ "lng": 77.57004909999999,
+ "store_id": "99949ff5-2335-4704-bbdf-b8f86a90c811",
+ "secondary_store_ids": [
+  "07a6d7c0-aea9-434c-846e-9308e495db6a"
+ ],
+ "resolved_at": "2026-12-01T23:12:51+05:30"
+}

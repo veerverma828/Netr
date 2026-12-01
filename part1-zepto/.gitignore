@@ -1,0 +1,6 @@
+# Live session data. Never commit, zip or paste into a chat.
+captures/
+.env
+__pycache__/
+.venv/
+output/
