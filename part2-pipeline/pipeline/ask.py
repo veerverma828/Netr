@@ -8,7 +8,8 @@ Flow for each question
   5. the answer goes out with a grounding verdict, whether or not it passed
 
 The loop talks to a small model interface, so it runs unchanged with
-  GroqModel   a language model through the official `groq` SDK (needs GROQ_API_KEY)
+  OpenAICompatModel  a language model through the official `openai` SDK (Groq, OpenAI or any compatible
+                     service; see provider_from_environment)
   LocalModel  a rule-based fallback that needs no key (pipeline/local_model.py)
   ScriptedModel  prepared replies, for tests
 
@@ -29,7 +30,9 @@ MAX_QUESTION_CHARS = 500
 MAX_STEPS = 6                 # model turns per question
 MAX_REPAIRS = 1               # times an answer is sent back for unverified figures
 HISTORY_TURNS = 3
+GROQ_BASE_URL = "https://api.groq.com/openai/v1"
 DEFAULT_GROQ_MODEL = "llama-3.3-70b-versatile"   # supports tool use and parallel tool calls per Groq's docs
+DEFAULT_OPENAI_MODEL = "gpt-4o-mini"             # a default only; set OPENAI_MODEL for another (not live-tested)
 
 
 class QuestionError(ValueError):
@@ -76,25 +79,29 @@ class Answer:
 
 
 # --------------------------------------------------------------------------- models
-class GroqModel:
-    """A language model on Groq, through the official SDK. Key and model come from the environment."""
+class OpenAICompatModel:
+    """A language model behind an OpenAI-compatible chat API (OpenAI, Groq, and others), through the official
+    `openai` SDK. Which one is decided by `provider_from_environment`; nothing here is specific to one vendor."""
 
-    engine = "groq"
-
-    def __init__(self, client=None, model=None, max_tokens=1500):
-        self.model = model or os.environ.get("GROQ_MODEL") or DEFAULT_GROQ_MODEL
+    def __init__(self, provider, client=None, model=None, max_tokens=1500):
+        self.provider = provider
+        self.engine = provider["engine"]
+        self.model = model or provider["model"]
         self.max_tokens = max_tokens
         self._client = client
 
     @property
     def client(self):
         if self._client is None:
-            import groq
-            self._client = groq.Groq()                 # reads GROQ_API_KEY
+            key = os.environ.get(self.provider["key_env"])
+            if not key:
+                raise ModelNotConfigured(f"no key found; set the {self.provider['key_env']} environment variable")
+            import openai
+            self._client = openai.OpenAI(api_key=key, base_url=self.provider["base_url"], max_retries=2)
         return self._client
 
     @staticmethod
-    def to_groq_messages(system, messages):
+    def to_messages(system, messages):
         out = [{"role": "system", "content": system}]
         for m in messages:
             if m["role"] == "assistant" and m.get("tool_calls"):
@@ -108,31 +115,38 @@ class GroqModel:
         return out
 
     @staticmethod
-    def to_groq_tools(tools):
+    def to_tools(tools):
         return [{"type": "function", "function": {"name": t["name"], "description": t["description"], "parameters": t["input_schema"]}}
                 for t in tools]
 
+    def _create(self, request):
+        """One request. Two known, harmless refusals are retried: a malformed tool call (models do this now and then),
+        and a `temperature` the model does not accept (some newer models only allow their default)."""
+        import openai
+        retried_tool_call = False
+        for _ in range(3):
+            try:
+                return self.client.chat.completions.create(**request)
+            except openai.BadRequestError as err:
+                text = str(err).lower()
+                if "tool_use_failed" in text and not retried_tool_call:
+                    retried_tool_call = True
+                elif "temperature" in text and "temperature" in request:
+                    request = {k: v for k, v in request.items() if k != "temperature"}
+                elif "tool_use_failed" in text:
+                    raise ModelFailure("the model produced an invalid tool call twice") from err
+                else:
+                    raise
+        raise ModelFailure("the model service kept rejecting the request")
+
     def complete(self, system, messages, tools):
-        import groq
-        request = {"model": self.model, "messages": self.to_groq_messages(system, messages), "tools": self.to_groq_tools(tools),
+        import openai
+        request = {"model": self.model, "messages": self.to_messages(system, messages), "tools": self.to_tools(tools),
                    "tool_choice": "auto", "temperature": 0, "max_completion_tokens": self.max_tokens}
         try:
-            try:
-                response = self.client.chat.completions.create(**request)
-            except groq.BadRequestError as err:
-                if "tool_use_failed" not in str(err):
-                    raise
-                response = self.client.chat.completions.create(**request)      # models sometimes emit a malformed call; once more
-        except (groq.AuthenticationError, groq.PermissionDeniedError) as err:
-            raise ModelNotConfigured("the Groq key was refused; check GROQ_API_KEY") from err
-        except groq.BadRequestError as err:
-            if "tool_use_failed" in str(err):
-                raise ModelFailure("the model produced an invalid tool call twice") from err
-            raise
-        except groq.GroqError as err:
-            if "api_key" in str(err).lower():
-                raise ModelNotConfigured("no Groq key found; set the GROQ_API_KEY environment variable") from err
-            raise
+            response = self._create(request)
+        except (openai.AuthenticationError, openai.PermissionDeniedError) as err:
+            raise ModelNotConfigured(f"the key was refused by {self.engine}; check {self.provider['key_env']}") from err
         choice = response.choices[0]
         calls = []
         for tc in choice.message.tool_calls or []:
@@ -145,6 +159,24 @@ class GroqModel:
         usage = {"input_tokens": getattr(response.usage, "prompt_tokens", 0) or 0,
                  "output_tokens": getattr(response.usage, "completion_tokens", 0) or 0}
         return Reply((choice.message.content or ""), calls, "tool_use" if calls else stop, usage)
+
+
+def provider_from_environment(env=None):
+    """One OpenAI-compatible client, configured from the environment. Nothing to choose between:
+      key    OPENAI_API_KEY (GROQ_API_KEY is accepted too)
+      model  OPENAI_MODEL   (GROQ_MODEL is accepted too)
+      where  OPENAI_BASE_URL, or, if the key starts with `gsk_` (a Groq key) or came from GROQ_API_KEY, Groq's address.
+    Returns None when there is no key."""
+    env = os.environ if env is None else env
+    key_env = next((name for name in ("OPENAI_API_KEY", "GROQ_API_KEY") if env.get(name)), None)
+    if key_env is None:
+        return None
+    is_groq = key_env == "GROQ_API_KEY" or env[key_env].startswith("gsk_")
+    base = env.get("OPENAI_BASE_URL") or (GROQ_BASE_URL if is_groq else None)
+    is_groq = is_groq and base == GROQ_BASE_URL
+    engine = "groq" if is_groq else ("openai-compatible" if base else "openai")
+    model = env.get("OPENAI_MODEL") or env.get("GROQ_MODEL") or (DEFAULT_GROQ_MODEL if is_groq else DEFAULT_OPENAI_MODEL)
+    return {"engine": engine, "key_env": key_env, "base_url": base, "model": model}
 
 
 class ScriptedModel:
@@ -173,10 +205,11 @@ def call(name, **arguments):
 
 
 def default_model(metrics):
-    """Groq when GROQ_API_KEY is set, otherwise the local rule-based fallback. Never a silent downgrade
-    after a failure: a key that is set but fails is reported, not replaced."""
-    if os.environ.get("GROQ_API_KEY"):
-        return GroqModel()
+    """A language model when a key is set in the environment, otherwise the local rule-based fallback. Never a
+    silent downgrade after a failure: a key that is set but fails is reported, not replaced."""
+    provider = provider_from_environment()
+    if provider:
+        return OpenAICompatModel(provider)
     from .local_model import LocalModel
     return LocalModel(metrics)
 

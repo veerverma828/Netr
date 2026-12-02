@@ -402,8 +402,8 @@ function wireAsk() {
   document.querySelectorAll(".suggest button").forEach((b) => b.addEventListener("click", () => ask(b.textContent)));
   fetch("/api/ask/status").then((r) => r.json()).then((s) => {
     $("askstatus").textContent = s.engine === "local"
-      ? "No GROQ_API_KEY is set, so a built-in rule-based assistant answers a fixed set of question types and says when it cannot. Set the key and restart the server to use a language model."
-      : `Answered by ${s.model} on Groq. Every figure in an answer is checked against the data.`;
+      ? "No model key (GROQ_API_KEY or OPENAI_API_KEY) is set, so a built-in rule-based assistant answers a fixed set of question types and says when it cannot. Set the key and restart the server to use a language model."
+      : `Answered by ${s.model} (${s.engine}). Every figure in an answer is checked against the data.`;
   }).catch(() => {});
 }
 

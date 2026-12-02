@@ -1,4 +1,4 @@
-"""The ask-box loop and the Groq client, with no key and no network.
+"""The ask-box loop and the OpenAI-compatible client, with no key and no network.
 
     python -m unittest tests.test_ask
 """
@@ -9,10 +9,10 @@ import unittest
 from pathlib import Path
 from types import SimpleNamespace
 
-import groq
+import openai
 import httpx
 
-from pipeline.ask import (Asker, GroqModel, ModelFailure, ModelNotConfigured, RateLimiter, Reply, ScriptedModel,
+from pipeline.ask import (Asker, OpenAICompatModel, provider_from_environment, ModelFailure, ModelNotConfigured, RateLimiter, Reply, ScriptedModel,
                           ToolCall, call, default_model, say)
 from pipeline.ask_tools import Tools
 from pipeline.local_model import LocalModel
@@ -167,16 +167,19 @@ class AskTest(unittest.TestCase):
         json.dumps(self.asker(call("get_stock_alerts"), say("No product is out of stock.")).ask("stock?").to_dict())
 
 
-def groq_response(content="", calls=(), finish="stop", prompt=12, completion=5):
+def model_response(content="", calls=(), finish="stop", prompt=12, completion=5):
     tool_calls = [SimpleNamespace(id=i, function=SimpleNamespace(name=n, arguments=a)) for i, n, a in calls] or None
     return SimpleNamespace(choices=[SimpleNamespace(message=SimpleNamespace(content=content, tool_calls=tool_calls), finish_reason=finish)],
                            usage=SimpleNamespace(prompt_tokens=prompt, completion_tokens=completion))
 
 
-class GroqModelTest(unittest.TestCase):
-    """What the Groq client sends and how it reads replies, against a stand-in for the SDK. Not a live call."""
+class OpenAICompatModelTest(unittest.TestCase):
+    """What the client sends and how it reads replies, against a stand-in for the SDK. Not a live call."""
 
     TOOLS = [{"name": "get_stock_alerts", "description": "d", "input_schema": {"type": "object", "properties": {}}}]
+
+    def make(self, client=None, env=None):
+        return OpenAICompatModel(provider_from_environment(env or {"GROQ_API_KEY": "placeholder-not-a-real-key"}), client=client)
 
     def fake(self, *outcomes):
         sent = []
@@ -190,14 +193,14 @@ class GroqModelTest(unittest.TestCase):
         return SimpleNamespace(chat=SimpleNamespace(completions=SimpleNamespace(create=create))), sent
 
     def bad_request(self, text="tool_use_failed"):
-        return groq.BadRequestError(text, response=httpx.Response(400, request=httpx.Request("POST", "https://x")), body=None)
+        return openai.BadRequestError(text, response=httpx.Response(400, request=httpx.Request("POST", "https://x")), body=None)
 
     def test_the_request_has_the_documented_shape(self):
-        client, sent = self.fake(groq_response("hello"))
+        client, sent = self.fake(model_response("hello"))
         messages = [{"role": "user", "content": "stock?"},
                     {"role": "assistant", "content": "", "tool_calls": [{"id": "c1", "name": "get_stock_alerts", "input": {"a": 1}}]},
                     {"role": "tool", "tool_call_id": "c1", "name": "get_stock_alerts", "content": "{}", "is_error": False}]
-        reply = GroqModel(client=client, model="llama-3.3-70b-versatile").complete("SYSTEM", messages, self.TOOLS)
+        reply = self.make(client).complete("SYSTEM", messages, self.TOOLS)
         request = sent[0]
         self.assertEqual((request["model"], request["tool_choice"], request["temperature"]), ("llama-3.3-70b-versatile", "auto", 0))
         self.assertEqual(request["tools"], [{"type": "function", "function": {"name": "get_stock_alerts", "description": "d",
@@ -210,53 +213,93 @@ class GroqModelTest(unittest.TestCase):
         self.assertEqual((reply.text, reply.usage, reply.stop_reason), ("hello", {"input_tokens": 12, "output_tokens": 5}, "end_turn"))
 
     def test_tool_calls_are_parsed_and_broken_arguments_are_kept_for_the_error_message(self):
-        client, _ = self.fake(groq_response("", [("c1", "get_visibility", '{"period": "this_week"}'), ("c2", "get_visibility", "{period:")], "tool_calls"))
-        reply = GroqModel(client=client).complete("s", [], self.TOOLS)
+        client, _ = self.fake(model_response("", [("c1", "get_visibility", '{"period": "this_week"}'), ("c2", "get_visibility", "{period:")], "tool_calls"))
+        reply = self.make(client).complete("s", [], self.TOOLS)
         self.assertEqual(reply.stop_reason, "tool_use")
         self.assertEqual([(c.id, c.input) for c in reply.tool_calls], [("c1", {"period": "this_week"}), ("c2", {"__unparsed_arguments__": "{period:"})])
 
     def test_finish_reasons_map_to_the_loops_vocabulary(self):
         for finish, expected in (("stop", "end_turn"), ("length", "max_tokens"), ("content_filter", "refusal")):
-            client, _ = self.fake(groq_response("x", finish=finish))
-            self.assertEqual(GroqModel(client=client).complete("s", [], self.TOOLS).stop_reason, expected)
+            client, _ = self.fake(model_response("x", finish=finish))
+            self.assertEqual(self.make(client).complete("s", [], self.TOOLS).stop_reason, expected)
 
-    def test_the_model_comes_from_the_environment_with_a_documented_default(self):
-        old = dict(os.environ)
-        self.addCleanup(lambda: (os.environ.clear(), os.environ.update(old)))
-        os.environ.pop("GROQ_MODEL", None)
-        self.assertEqual(GroqModel().model, "llama-3.3-70b-versatile")
-        os.environ["GROQ_MODEL"] = "openai/gpt-oss-120b"
-        self.assertEqual(GroqModel().model, "openai/gpt-oss-120b")
-        self.assertEqual(GroqModel(model="x").model, "x")
+    def test_the_model_can_be_overridden_by_the_caller(self):
+        self.assertEqual(OpenAICompatModel(provider_from_environment({"GROQ_API_KEY": "k"}), model="x").model, "x")
 
     def test_a_malformed_tool_call_is_retried_once_then_reported(self):
-        client, sent = self.fake(self.bad_request(), groq_response("fine"))
-        self.assertEqual(GroqModel(client=client).complete("s", [], self.TOOLS).text, "fine")
+        client, sent = self.fake(self.bad_request(), model_response("fine"))
+        self.assertEqual(self.make(client).complete("s", [], self.TOOLS).text, "fine")
         self.assertEqual(len(sent), 2)
         client, sent = self.fake(self.bad_request(), self.bad_request())
         with self.assertRaises(ModelFailure):
-            GroqModel(client=client).complete("s", [], self.TOOLS)
+            self.make(client).complete("s", [], self.TOOLS)
         self.assertEqual(len(sent), 2)
 
     def test_other_bad_requests_are_not_retried(self):
         client, sent = self.fake(self.bad_request("context too long"))
-        with self.assertRaises(groq.BadRequestError):
-            GroqModel(client=client).complete("s", [], self.TOOLS)
+        with self.assertRaises(openai.BadRequestError):
+            self.make(client).complete("s", [], self.TOOLS)
         self.assertEqual(len(sent), 1)
 
     def test_a_refused_key_is_reported_as_not_set_up(self):
-        refused = groq.AuthenticationError("bad key", response=httpx.Response(401, request=httpx.Request("POST", "https://x")), body=None)
+        refused = openai.AuthenticationError("bad key", response=httpx.Response(401, request=httpx.Request("POST", "https://x")), body=None)
         client, _ = self.fake(refused)
         with self.assertRaises(ModelNotConfigured):
-            GroqModel(client=client).complete("s", [], self.TOOLS)
+            self.make(client).complete("s", [], self.TOOLS)
 
-    def test_a_missing_key_with_the_real_sdk_is_reported_as_not_set_up(self):
+    def test_a_missing_key_is_reported_as_not_set_up_and_names_the_variable(self):
         old = dict(os.environ)
         self.addCleanup(lambda: (os.environ.clear(), os.environ.update(old)))
-        os.environ.pop("GROQ_API_KEY", None)
+        os.environ.pop("OPENAI_API_KEY", None)
+        model = OpenAICompatModel(provider_from_environment({"OPENAI_API_KEY": "k"}))     # key present when chosen, gone when used
         with self.assertRaises(ModelNotConfigured) as caught:
-            GroqModel().complete("s", [], self.TOOLS)
-        self.assertIn("GROQ_API_KEY", str(caught.exception))
+            model.complete("s", [], self.TOOLS)
+        self.assertIn("OPENAI_API_KEY", str(caught.exception))
+
+    def test_a_temperature_the_model_rejects_is_dropped_and_the_request_repeated(self):
+        client, sent = self.fake(self.bad_request("Unsupported value: 'temperature' does not support 0 with this model"), model_response("ok"))
+        self.assertEqual(self.make(client).complete("s", [], self.TOOLS).text, "ok")
+        self.assertIn("temperature", sent[0])
+        self.assertNotIn("temperature", sent[1])
+
+    def test_the_request_goes_to_the_providers_own_address(self):
+        old = dict(os.environ)
+        self.addCleanup(lambda: (os.environ.clear(), os.environ.update(old)))
+        os.environ["GROQ_API_KEY"] = "placeholder-not-a-real-key"
+        groq = provider_from_environment({"GROQ_API_KEY": "k"})
+        self.assertEqual(groq["base_url"], "https://api.groq.com/openai/v1")
+        model = OpenAICompatModel(groq)
+        model.client                      # builds the SDK client without sending anything
+        self.assertTrue(str(model.client.base_url).startswith("https://api.groq.com/openai/v1"))
+
+
+class ProviderSelectionTest(unittest.TestCase):
+    def test_nothing_set_means_no_provider(self):
+        self.assertIsNone(provider_from_environment({}))
+
+    def test_groq(self):
+        p = provider_from_environment({"GROQ_API_KEY": "k", "GROQ_MODEL": "openai/gpt-oss-120b"})
+        self.assertEqual((p["engine"], p["key_env"], p["model"]), ("groq", "GROQ_API_KEY", "openai/gpt-oss-120b"))
+        self.assertEqual(provider_from_environment({"GROQ_API_KEY": "k"})["model"], "llama-3.3-70b-versatile")
+
+    def test_openai_uses_its_own_default_address(self):
+        p = provider_from_environment({"OPENAI_API_KEY": "k"})
+        self.assertEqual((p["engine"], p["base_url"], p["key_env"]), ("openai", None, "OPENAI_API_KEY"))
+
+    def test_any_compatible_service_through_a_base_url_and_model(self):
+        p = provider_from_environment({"OPENAI_API_KEY": "k", "OPENAI_BASE_URL": "http://localhost:11434/v1", "OPENAI_MODEL": "qwen3"})
+        self.assertEqual((p["engine"], p["base_url"], p["model"]), ("openai-compatible", "http://localhost:11434/v1", "qwen3"))
+
+    def test_a_groq_key_is_recognised_by_its_prefix_even_in_openai_api_key(self):
+        p = provider_from_environment({"OPENAI_API_KEY": "gsk_abc"})
+        self.assertEqual((p["engine"], p["base_url"], p["model"]), ("groq", "https://api.groq.com/openai/v1", "llama-3.3-70b-versatile"))
+
+    def test_an_explicit_base_url_wins_over_detection(self):
+        p = provider_from_environment({"OPENAI_API_KEY": "gsk_abc", "OPENAI_BASE_URL": "http://localhost:1234/v1", "OPENAI_MODEL": "m"})
+        self.assertEqual((p["engine"], p["base_url"], p["model"]), ("openai-compatible", "http://localhost:1234/v1", "m"))
+
+    def test_if_both_names_are_set_openai_api_key_is_used(self):
+        self.assertEqual(provider_from_environment({"GROQ_API_KEY": "a", "OPENAI_API_KEY": "b"})["key_env"], "OPENAI_API_KEY")
 
 
 class DefaultModelTest(unittest.TestCase):
@@ -275,15 +318,24 @@ class DefaultModelTest(unittest.TestCase):
 
     def test_without_a_key_the_local_fallback_is_used(self):
         os.environ.pop("GROQ_API_KEY", None)
+        os.environ.pop("OPENAI_API_KEY", None)
         model = default_model(self.metrics)
         self.assertIsInstance(model, LocalModel)
         self.assertEqual((model.engine, model.model), ("local", "local-rules"))
 
-    def test_with_a_key_groq_is_used_and_nothing_is_sent_at_that_point(self):
+    def test_with_a_key_a_language_model_is_used_and_nothing_is_sent_at_that_point(self):
+        os.environ.pop("OPENAI_API_KEY", None)
         os.environ.update(GROQ_API_KEY="placeholder-not-a-real-key", GROQ_MODEL="openai/gpt-oss-20b")
         model = default_model(self.metrics)
-        self.assertIsInstance(model, GroqModel)
+        self.assertIsInstance(model, OpenAICompatModel)
         self.assertEqual((model.engine, model.model), ("groq", "openai/gpt-oss-20b"))
+
+    def test_an_openai_key_alone_also_selects_a_language_model(self):
+        os.environ.pop("GROQ_API_KEY", None)
+        os.environ.update(OPENAI_API_KEY="placeholder-not-a-real-key")
+        model = default_model(self.metrics)
+        self.assertIsInstance(model, OpenAICompatModel)
+        self.assertEqual(model.engine, "openai")
 
 
 class RateLimiterTest(unittest.TestCase):

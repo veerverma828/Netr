@@ -7,7 +7,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-import groq
+import openai
 import httpx
 from fastapi.testclient import TestClient
 
@@ -126,6 +126,7 @@ class AskEndpointTest(unittest.TestCase):
 
     def test_without_a_key_the_local_fallback_answers_and_says_so(self):
         os.environ.pop("GROQ_API_KEY", None)
+        os.environ.pop("OPENAI_API_KEY", None)
         status = self.client.get("/api/ask/status").json()
         self.assertEqual(status, {"engine": "local", "model": "local-rules", "key_in_environment": False})
         reply = self.post("How did we do on big this week?")
@@ -136,6 +137,7 @@ class AskEndpointTest(unittest.TestCase):
         self.assertIn("%", body["text"])
 
     def test_with_a_key_the_status_names_groq_and_the_chosen_model(self):
+        os.environ.pop("OPENAI_API_KEY", None)
         os.environ.update(GROQ_API_KEY="placeholder-not-a-real-key", GROQ_MODEL="openai/gpt-oss-120b")
         status = self.client.get("/api/ask/status").json()
         self.assertEqual(status, {"engine": "groq", "model": "openai/gpt-oss-120b", "key_in_environment": True})
@@ -153,13 +155,13 @@ class AskEndpointTest(unittest.TestCase):
         self.assertEqual(self.post().status_code, 429)
 
     def test_a_model_service_outage_is_a_502_without_internal_details(self):
-        self.failing(groq.APIConnectionError(request=httpx.Request("POST", "https://api.groq.com/x")))
+        self.failing(openai.APIConnectionError(request=httpx.Request("POST", "https://api.example.com/x")))
         reply = self.post()
         self.assertEqual(reply.status_code, 502)
         self.assertNotIn("Traceback", reply.text)
 
     def test_the_services_own_rate_limit_is_a_429(self):
-        self.failing(groq.RateLimitError("slow down", response=httpx.Response(429, request=httpx.Request("POST", "https://x")), body=None))
+        self.failing(openai.RateLimitError("slow down", response=httpx.Response(429, request=httpx.Request("POST", "https://x")), body=None))
         self.assertEqual(self.post().status_code, 429)
 
     def test_an_unusable_model_answer_is_a_502_with_advice(self):

@@ -2,7 +2,7 @@
 
 **Status: in progress.** Built so far: the mock's behaviour has been measured
 ([EXPLORATION.md](EXPLORATION.md)), the crawler (resumable), the storage layer, the checks, the page and the ask-box.
-The ask-box has never been run against the live Groq service (no key was available while
+The ask-box has never been run against a live model service (no key was available while
 building); everything else it depends on is tested. Sections marked *to write* are required by the brief and are filled in as each
 piece is finished.
 
@@ -23,16 +23,35 @@ python -m unittest discover -s tests -t .
 
 `crawl.py` and `build.py` both write `data/quickshelf.db`. Useful options: `crawl.py --days 2026-11-14`
 for one day, `--retry-unavailable` to retry pages that failed with 502 earlier. The ask-box uses a
-language model if `GROQ_API_KEY` is set (set it in your own terminal, never in a file or chat) and a
-built-in rule-based fallback otherwise. `GROQ_MODEL` overrides the model.
+language model if a key is set in `.env` or your terminal (never in chat or a committed file) and a built-in rule-based
+fallback otherwise. Any OpenAI-compatible service works:
+
+| Variable | Meaning |
+|---|---|
+| `OPENAI_API_KEY` | The key. Required for a language model. `GROQ_API_KEY` is accepted as the same thing |
+| `OPENAI_BASE_URL` | Optional. The service's address; leave unset for OpenAI. If the key starts with `gsk_` (a Groq key) Groq's address is used automatically |
+| `OPENAI_MODEL` | Optional. Defaults to `llama-3.3-70b-versatile` for Groq and `gpt-4o-mini` otherwise (`GROQ_MODEL` accepted) |
+
+Put them in a `.env` file next to `server.py` (copy `.env.example`; `.env` is ignored by git, so a key never
+gets committed), or set them in your terminal. A variable set in the terminal overrides the file. Restart the
+server after changing either.
+
+```powershell
+copy .env.example .env     # then open .env and fill in OPENAI_API_KEY
+```
+
+There is one client, so nothing to choose between. `python eval.py live` runs the golden questions through
+it (it asks first). Only the Groq path has been written against its documentation; none has been run live.
 
 ## Main choices and why
 
 ### Stack
 Python for everything, with SQLite for storage and one plain HTML page. One language and
 no database server to set up, and short enough to explain and change live. The ask-box uses the
-official `groq` SDK (key from `GROQ_API_KEY`, model from `GROQ_MODEL`, default `llama-3.3-70b-versatile`,
-which Groq's tool-use docs list as supporting tool and parallel tool calls) and works without a key.
+official `openai` SDK, which Groq and many other services accept through their OpenAI-compatible
+endpoints, so one client class covers Groq (`GROQ_API_KEY`, default `llama-3.3-70b-versatile`, which Groq's
+tool-use docs list as supporting tool and parallel tool calls) and OpenAI or any compatible service
+(`OPENAI_API_KEY`, `OPENAI_BASE_URL`; a `gsk_` key selects Groq on its own). It works without a key.
 
 ### Storage: one SQLite file, raw data kept apart from derived data
 `data/quickshelf.db` holds three layers, so every number can be traced back to a response:
@@ -135,7 +154,7 @@ lookup and its result, and a verdict on the figures. Design in order of importan
 3. **Trust carries through.** A day the checks do not trust comes back as "not trusted", never zero;
    the system prompt requires the answer to say so. Questions about sales, clicks, forecasts or other
    companies' reasons are declined.
-4. **No silent downgrade.** With no `GROQ_API_KEY` a rule-based fallback answers (and says so on the
+4. **No silent downgrade.** With no model key a rule-based fallback answers (and says so on the
    page). A key that is set but refused or failing is reported as an error, not quietly replaced.
 
 **What the figure check does not prove.** It shows a number is real, not that it answers the question
@@ -154,7 +173,7 @@ data quality, things that must be declined, and an ambiguous one):
 | Checker flags a flipped direction on a real change | yes |
 | No-key fallback on the golden questions it was built alongside | 33 of 33 |
 | No-key fallback on 15 reworded questions it was **not** built for | **9 of 15** |
-| Live Groq model on the golden questions | **not run yet**; `python eval.py groq` |
+| Live language model on the golden questions | **not run yet**; `python eval.py live` |
 
 The 33 of 33 only shows the fallback is consistent with its own rules. The reworded set is the
 honest number. Its first run (`evals/report_local_heldout_first_run.md`) was 9 of 15 and exposed a real
@@ -165,7 +184,7 @@ run stated an unverified figure**. After that fix the reworded set is no longer 
 widened the grader's list of refusal phrases after seeing two correct refusals fail it. The
 remaining failures are omissions (no tool called, or a generic "here is what I can answer"), not
 wrong answers. The language model is expected to do better on wording; that is unmeasured until
-the live run, which asks before using your Groq quota.
+the live run, which asks before using your model quota.
 
 ### Store `S07` is merged into `S03`
 `S03` ("Indiranagar") and `S07` ("Indiranagar 100ft Rd") returned identical results on every

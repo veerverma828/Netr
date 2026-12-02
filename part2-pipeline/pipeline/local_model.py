@@ -1,4 +1,4 @@
-"""A rule-based stand-in for the language model, used when GROQ_API_KEY is not set.
+"""A rule-based stand-in for the language model, used when no model key (GROQ_API_KEY or OPENAI_API_KEY) is set.
 
 It is not an AI. It recognises a fixed set of question shapes with regular expressions, asks the
 same tools the language model would, and writes the answer from templates that use only figures
@@ -139,7 +139,7 @@ class LocalModel:
     def _unclear():
         return ("I can answer questions about our visibility, who is taking slots, where we lost ground, stock problems and "
                 "how far the data can be trusted. For example: \"How did we do on protein bar this week?\" or "
-                "\"Is anything out of stock?\". For free-form questions, start the server with GROQ_API_KEY set.")
+                "\"Is anything out of stock?\". For free-form questions, start the server with GROQ_API_KEY or OPENAI_API_KEY set.")
 
     def _decline(self, q):
         first, last = self.m.days[0], self.m.latest_day

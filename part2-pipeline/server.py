@@ -16,10 +16,12 @@ from fastapi import FastAPI
 from fastapi.responses import FileResponse, JSONResponse
 from pydantic import BaseModel, Field
 
+from pipeline import envfile
 from pipeline.ask import Asker, ModelFailure, ModelNotConfigured, QuestionError, RateLimiter, default_model
 from pipeline.metrics import Metrics
 
 ROOT = Path(__file__).resolve().parent
+envfile.load()          # keys from .env, if there is one; the terminal's own variables win
 DB = Path(os.environ.get("QUICKSHELF_DB", ROOT / "data" / "quickshelf.db"))
 
 app = FastAPI(title="Peakfuel morning page")
@@ -29,7 +31,7 @@ log = logging.getLogger("peakfuel")
 
 
 def make_model():
-    """The model behind the ask-box: Groq if GROQ_API_KEY is set, else the local rule-based fallback.
+    """The model behind the ask-box: a language model if GROQ_API_KEY or OPENAI_API_KEY is set, else the local rule-based fallback.
     Tests replace this with a scripted one."""
     return default_model(metrics())
 
@@ -69,7 +71,7 @@ def ask_status():
         model = make_model()
     except RuntimeError as err:
         return JSONResponse({"error": str(err)}, status_code=503)
-    return {"engine": model.engine, "model": model.model, "key_in_environment": bool(os.environ.get("GROQ_API_KEY"))}
+    return {"engine": model.engine, "model": model.model, "key_in_environment": model.engine != "local"}
 
 
 @app.post("/api/ask")
@@ -90,10 +92,10 @@ def ask(request: AskRequest):
     except ModelFailure:
         return JSONResponse({"error": "The model could not form a usable answer. Try rephrasing the question."}, status_code=502)
     except Exception as err:    # the model service failing must not take the page down, and must not leak details
-        import groq
-        if isinstance(err, groq.RateLimitError):
+        import openai
+        if isinstance(err, openai.RateLimitError):
             return JSONResponse({"error": "The model service is rate limiting us. Try again shortly."}, status_code=429)
-        if isinstance(err, (groq.APIConnectionError, groq.APIStatusError)):
+        if isinstance(err, (openai.APIConnectionError, openai.APIStatusError)):
             log.warning("model call failed: %s", type(err).__name__)
             return JSONResponse({"error": "The model service could not answer right now. Try again."}, status_code=502)
         log.exception("ask failed")

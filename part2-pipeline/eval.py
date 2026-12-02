@@ -3,7 +3,7 @@
     python eval.py tools              no key: do the tools return the figures a correct answer needs,
                                       and does the answer checker catch every figure we corrupt?
     python eval.py local              no key: run every golden question through the local fallback
-    python eval.py groq [--yes]       needs GROQ_API_KEY: run them through the language model
+    python eval.py live [--yes]       needs GROQ_API_KEY or OPENAI_API_KEY: run them through the language model
                                       (about 2-4 requests per question; asks before spending quota)
 
 Expected figures come from evals/truth.py, which computes them with plain SQL and shares no
@@ -19,12 +19,14 @@ from pathlib import Path
 from evals.golden import build, heldout
 from evals.grade import figure_found, grade
 from evals.truth import Truth
-from pipeline.ask import Asker, GroqModel
+from pipeline import envfile
+from pipeline.ask import Asker, OpenAICompatModel, provider_from_environment
 from pipeline.ask_tools import ToolError, Tools
 from pipeline.grounding import _half_up, check, collect
 from pipeline.local_model import LocalModel
 from pipeline.metrics import Metrics
 
+envfile.load()
 DB = Path("data/quickshelf.db")
 OUT = Path("evals")
 
@@ -117,12 +119,14 @@ def report(mode, results, extra=""):
 
 def main(argv=None):
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
-    ap.add_argument("mode", choices=["tools", "local", "groq"])
+    ap.add_argument("mode", choices=["tools", "local", "live", "groq"])   # groq = old name for live
     ap.add_argument("--db", default=str(DB))
-    ap.add_argument("--yes", action="store_true", help="do not ask before using the Groq key")
+    ap.add_argument("--yes", action="store_true", help="do not ask before using the model key")
     ap.add_argument("--limit", type=int, help="only the first N questions")
     ap.add_argument("--heldout", action="store_true", help="use the reworded questions the fallback was not tuned on")
     args = ap.parse_args(argv)
+    if args.mode == "groq":
+        args.mode = "live"
     metrics, truth = Metrics(args.db), Truth(args.db)
     items = (heldout(truth) if args.heldout else build(truth))[: args.limit]
     mode_name = args.mode + ("_heldout" if args.heldout else "")
@@ -147,12 +151,13 @@ def main(argv=None):
         (OUT / "report_tools.md").write_text("# Evaluation: tools and checker (no model)\n\n" + extra + "\n", encoding="utf-8")
         return 0 if not bad and mutation["accepted"] == mutation["true_figures"] and not mutation["escaped"] and direction["flipped_wording_flagged"] else 1
 
-    if args.mode == "groq":
-        if not os.environ.get("GROQ_API_KEY"):
-            print("Set GROQ_API_KEY first (in your own terminal; do not paste it into a chat).")
+    if args.mode == "live":
+        provider = provider_from_environment()
+        if not provider:
+            print("Set GROQ_API_KEY or OPENAI_API_KEY first (in your own terminal; do not paste it into a chat).")
             return 2
-        model = GroqModel()
-        if not args.yes and input(f"This sends about {len(items) * 3} requests to Groq model {model.model}. Continue? [y/N] ").lower() != "y":
+        model = OpenAICompatModel(provider)
+        if not args.yes and input(f"This sends about {len(items) * 3} requests to {model.engine} model {model.model}. Continue? [y/N] ").lower() != "y":
             return 2
     else:
         model = LocalModel(metrics)
