@@ -3,239 +3,406 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Peakfuel morning view</title>
+<meta name="color-scheme" content="light dark">
+<title>Peakfuel · Morning view</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24'%3E%3Cpath d='M2 19 9 8l4 6 3-4 6 9' fill='none' stroke='%2315130F' stroke-width='1.8' stroke-linejoin='round' stroke-linecap='round'/%3E%3Ccircle cx='9' cy='8' r='2' fill='%23E2461F'/%3E%3C/svg%3E">
 <style>
+  /* ------------------------------------------------------------------ tokens */
   :root {
-    --bg: #f6f7f9; --card: #ffffff; --ink: #14181f; --muted: #5b6573; --line: #e3e6eb;
-    --good: #0b7a4b; --bad: #b3261e; --warn: #9a5b00; --accent: #2457d6;
-    --bad-bg: #fdecea; --warn-bg: #fff4de; --good-bg: #e6f4ec; --accent-bg: #e8eefc;
+    --bg: #FAF8F4;            /* warm paper */
+    --ink: #17150F;           /* primary text */
+    --ink-2: #514C42;         /* secondary text */
+    --ink-3: #6A6559;         /* tertiary, labels: 5.3:1 on paper */
+    --line: #E6E1D7;          /* hairlines */
+    --line-2: #D8D2C5;
+    --accent: #E2461F;        /* brand ember: marks and focus only */
+    --accent-ink: #B8340F;    /* the same hue, dark enough for small text */
+    --loss: #B03418;          /* text-safe on paper */
+    --gain: #1F6B49;
+    --caution: #8F5A06;
+    --serif: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif;
+    --sans: Inter, "Segoe UI Variable Text", "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+    --mono: ui-monospace, "SF Mono", "Cascadia Mono", Consolas, monospace;
+    --gutter: clamp(20px, 4.5vw, 88px);
+    --left: clamp(220px, 20vw, 320px);     /* section heading column on wide screens */
+    --gap: clamp(40px, 6vw, 112px);
+    --space-section: clamp(48px, 7vh, 88px);
   }
   @media (prefers-color-scheme: dark) {
     :root {
-      --bg: #0f1218; --card: #181c24; --ink: #eef1f6; --muted: #9aa5b5; --line: #2a303b;
-      --good: #4cc38a; --bad: #ff8a80; --warn: #f0b45a; --accent: #8aa9ff;
-      --bad-bg: #3a1f1d; --warn-bg: #33280f; --good-bg: #163226; --accent-bg: #1b2745;
+      --bg: #100F0C; --ink: #F3EFE6; --ink-2: #C2BBAC; --ink-3: #958E80;
+      --line: #25231E; --line-2: #34312A;
+      --accent: #FF6B3D; --accent-ink: #FF6B3D; --loss: #FF8A68; --gain: #67C795; --caution: #E6B15A;
     }
   }
+
+  /* -------------------------------------------------------------------- base */
   * { box-sizing: border-box; }
-  body { margin: 0; background: var(--bg); color: var(--ink);
-         font: 16px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
-  main { max-width: 1040px; margin: 0 auto; padding: 16px; }
-  header { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: baseline; justify-content: space-between; margin: 8px 0 16px; }
-  h1 { font-size: 1.1rem; margin: 0; letter-spacing: .01em; }
-  h2 { font-size: .8rem; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); margin: 28px 0 10px; }
-  .card { background: var(--card); border: 1px solid var(--line); border-radius: 12px; padding: 16px; }
-  .chip { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: .8rem; font-weight: 600; }
-  .chip.trusted { background: var(--good-bg); color: var(--good); }
-  .chip.caveat { background: var(--warn-bg); color: var(--warn); }
-  .chip.not_trusted { background: var(--bad-bg); color: var(--bad); }
-  .headline { font-size: 1.3rem; line-height: 1.35; font-weight: 600; }
-  .grid { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); }
-  .big { font-size: 2.4rem; font-weight: 700; line-height: 1.1; }
-  .delta { font-weight: 600; font-size: .95rem; }
-  .delta.down { color: var(--bad); } .delta.up { color: var(--good); } .delta.flat { color: var(--muted); }
-  .muted { color: var(--muted); font-size: .9rem; }
-  .row { display: flex; justify-content: space-between; gap: 12px; align-items: baseline; flex-wrap: wrap; }
-  .tag { display: inline-block; padding: 2px 9px; border-radius: 6px; font-size: .78rem; font-weight: 700; background: var(--accent-bg); color: var(--accent); }
-  .tag.competitor_ads { background: var(--bad-bg); color: var(--bad); }
-  .tag.stock { background: var(--warn-bg); color: var(--warn); }
-  .tag.unclear { background: var(--line); color: var(--muted); }
-  .loss + .loss { margin-top: 12px; }
-  .loss h3 { margin: 0; font-size: 1.05rem; }
-  .evidence { margin: 8px 0 0; padding: 0; list-style: none; }
-  .evidence li { margin: 6px 0; font-size: .92rem; }
-  .evidence li.minor { color: var(--muted); }
-  .bars { margin-top: 12px; display: grid; gap: 4px; }
-  .bar { display: grid; grid-template-columns: 110px 1fr 56px; gap: 8px; align-items: center; font-size: .82rem; }
-  .bar .track { height: 10px; background: var(--line); border-radius: 5px; overflow: hidden; }
-  .bar .fill { height: 100%; background: var(--bad); }
-  .bar .fill.up { background: var(--good); }
-  .bar .val { text-align: right; font-variant-numeric: tabular-nums; }
-  table { width: 100%; border-collapse: collapse; font-size: .92rem; }
-  th, td { text-align: left; padding: 8px 6px; border-bottom: 1px solid var(--line); vertical-align: top; }
-  th { color: var(--muted); font-weight: 600; font-size: .78rem; text-transform: uppercase; letter-spacing: .05em; }
-  .badge { padding: 2px 8px; border-radius: 6px; font-size: .78rem; font-weight: 700; white-space: nowrap; }
-  .badge.act { background: var(--bad-bg); color: var(--bad); } .badge.watch { background: var(--warn-bg); color: var(--warn); }
-  svg.spark { width: 100%; height: 56px; display: block; margin-top: 10px; }
-  details { margin-top: 8px; } summary { cursor: pointer; color: var(--accent); font-weight: 600; }
-  details ul { margin: 8px 0 0; padding-left: 20px; } details li { margin: 4px 0; font-size: .9rem; }
-  .error { background: var(--bad-bg); color: var(--bad); }
-  .ask form { display: flex; gap: 8px; }
-  .ask input { flex: 1; min-width: 0; padding: 10px 12px; font: inherit; color: var(--ink); background: var(--bg); border: 1px solid var(--line); border-radius: 8px; }
-  .ask button { padding: 10px 16px; font: inherit; font-weight: 600; color: #fff; background: var(--accent); border: 0; border-radius: 8px; cursor: pointer; }
-  .ask button:disabled { opacity: .5; cursor: wait; }
-  .chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
-  .chip-btn { padding: 4px 10px; font: inherit; font-size: .82rem; color: var(--accent); background: var(--accent-bg); border: 0; border-radius: 999px; cursor: pointer; }
-  .qa { margin-top: 14px; border-top: 1px solid var(--line); padding-top: 12px; }
-  .qa .q { font-weight: 600; } .qa .a { white-space: pre-wrap; margin: 6px 0; }
-  .ground { display: inline-block; margin-top: 4px; padding: 3px 10px; border-radius: 999px; font-size: .8rem; font-weight: 600; }
-  .ground.ok { background: var(--good-bg); color: var(--good); } .ground.warn { background: var(--warn-bg); color: var(--warn); } .ground.none { background: var(--line); color: var(--muted); }
-  pre.json { max-height: 220px; overflow: auto; background: var(--bg); border: 1px solid var(--line); border-radius: 8px; padding: 8px; font-size: .75rem; }
-  footer { margin: 28px 0 8px; }
-  @media (max-width: 520px) { .big { font-size: 2rem; } .headline { font-size: 1.15rem; } .bar { grid-template-columns: 90px 1fr 50px; } }
+  html { -webkit-text-size-adjust: 100%; }
+  body {
+    margin: 0; background: var(--bg); color: var(--ink);
+    font: 400 16px/1.6 var(--sans); letter-spacing: -0.005em;
+    -webkit-font-smoothing: antialiased; text-rendering: optimizeLegibility;
+  }
+  .wrap { max-width: 1760px; margin: 0 auto; padding: 0 var(--gutter); }
+  h1, h2, h3, p { margin: 0; }
+  button, input { font: inherit; color: inherit; }
+  :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; border-radius: 2px; }
+  .num { font-variant-numeric: lining-nums tabular-nums; }
+  .sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
+
+  /* ------------------------------------------------------------------ header */
+  .top { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 20px 0 0; }
+  .brand { display: flex; align-items: center; gap: 10px; }
+  .brand svg { display: block; }
+  .brand .name { font: 600 15px/1 var(--sans); letter-spacing: 0.01em; }
+  .brand .sep { width: 1px; height: 14px; background: var(--line-2); }
+  .brand .page { font-size: 14px; color: var(--ink-3); }
+  .status { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--ink-3); text-align: right; }
+  .dot { width: 7px; height: 7px; border-radius: 50%; background: var(--ink-3); flex: none; }
+  .dot.trusted { background: var(--gain); } .dot.caveat { background: var(--caution); } .dot.not_trusted { background: var(--loss); }
+
+  .short { display: none; }
+
+  /* -------------------------------------------------------------------- hero */
+  .hero { padding: clamp(24px, 5vh, 56px) 0 0; }
+  .hero + section.block { margin-top: clamp(32px, 5vh, 56px); }
+  .eyebrow { margin-bottom: 14px; font-size: 12px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink-3); }
+  .hero-body { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 20px clamp(32px, 5vw, 88px); }
+  .hero-figure-wrap { flex: none; }
+  .hero-delta { margin-top: 12px; font-size: 16px; }
+  .hero-delta .d-note { display: block; margin-top: 2px; font-size: 14px; }
+  .hero .big { font: 400 clamp(76px, min(12vw, 17vh), 176px)/0.92 var(--serif); letter-spacing: -0.045em; }
+  .hero .big small { font-size: 0.42em; letter-spacing: 0; margin-left: 0.1em; color: var(--ink-3); }
+  .lede { flex: 1 1 320px; max-width: 540px; margin: 0; padding-bottom: 4px; font: 400 clamp(19px, 1.8vw, 28px)/1.4 var(--serif); letter-spacing: -0.012em; color: var(--ink); }
+  p, li { text-wrap: pretty; }
+  .lede, h3, .sec-lede { text-wrap: balance; }               /* no stranded words or split numbers */
+
+  /* deltas */
+  .d { font-variant-numeric: lining-nums tabular-nums; font-weight: 500; white-space: nowrap; }
+  .d.down { color: var(--loss); } .d.up { color: var(--gain); } .d.flat { color: var(--ink-3); }
+  .d-note { color: var(--ink-3); font-weight: 400; }
+
+  /* ---------------------------------------------------------------- sections */
+  section.block { margin-top: var(--space-section); padding-top: 22px; border-top: 1px solid var(--ink); }
+  .sec { display: flex; align-items: baseline; gap: 14px; font: 500 12px/1 var(--sans); letter-spacing: 0.14em; text-transform: uppercase; }
+  .sec .n { color: var(--accent-ink); font-variant-numeric: tabular-nums; }
+  .sec-lede { margin-top: 16px; max-width: 560px; color: var(--ink-2); font-size: 15px; }
+  .body { margin-top: clamp(20px, 3vh, 36px); }
+
+  /* -------------------------------------------------------------- visibility */
+  .metrics { display: grid; grid-template-columns: repeat(3, 1fr); }
+  .metric { padding: 0 clamp(16px, 3vw, 36px); border-left: 1px solid var(--line); }
+  .metric:first-child { padding-left: 0; border-left: 0; }
+  .metric:last-child { padding-right: 0; }
+  .metric .label { font-size: 13px; color: var(--ink-3); }
+  .metric .value { margin-top: 8px; font: 400 clamp(38px, 4.4vw, 52px)/1 var(--serif); letter-spacing: -0.03em; }
+  .metric .value small { font-size: 0.5em; color: var(--ink-3); margin-left: 2px; letter-spacing: 0; }
+  .metric .delta { margin-top: 8px; font-size: 14px; line-height: 1.45; }
+  .metric .delta .d-note { display: block; }      /* always two lines, so the three charts line up */
+  .spark-wrap { position: relative; height: 56px; margin-top: 16px; }
+  svg.spark { display: block; width: 100%; height: 100%; overflow: visible; }
+  .pt { position: absolute; width: 18px; height: 18px; margin: -9px 0 0 -9px; border-radius: 50%; }
+  .pt::after { content: ""; position: absolute; inset: 6px; border-radius: 50%; background: var(--ink); opacity: 0; transition: opacity .15s; }
+  .pt:hover::after { opacity: 1; }
+  .pt.last::after { inset: 5px; background: var(--accent); opacity: 1; }      /* a real circle, not a stretched one */
+  .spark-axis { display: flex; justify-content: space-between; margin-top: 6px; font-size: 12px; color: var(--ink-3); }
+  .paid { margin-top: 14px; padding-top: 12px; border-top: 1px solid var(--line); font-size: 13px; color: var(--ink-2); }
+  .paid .pl { display: block; color: var(--ink-3); }
+  .paid .pv { display: flex; align-items: baseline; gap: 4px 10px; flex-wrap: wrap; margin-top: 2px; }
+  .paid b { font-size: 16px; font-weight: 500; color: var(--ink); }
+  .paid .d-note { white-space: nowrap; }
+
+  /* ------------------------------------------------------------------ losses */
+  .loss { padding: 32px 0; border-bottom: 1px solid var(--line); }
+  .loss:first-child { padding-top: 0; }
+  .loss-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 24px; }
+  .loss h3 { font: 400 clamp(26px, 3.4vw, 34px)/1.15 var(--serif); letter-spacing: -0.02em; }
+  .loss .where { margin-top: 6px; font-size: 14px; color: var(--ink-3); }
+  .loss .shift { text-align: right; flex: none; }
+  .loss .shift .delta-big { font: 400 clamp(34px, 4.4vw, 46px)/1 var(--serif); letter-spacing: -0.03em; }
+  .loss .shift .path { margin-top: 6px; font-size: 13px; color: var(--ink-3); }
+  .drivers { list-style: none; margin: 24px 0 0; padding: 0; max-width: 680px; }
+  .drivers li { display: grid; grid-template-columns: 148px 1fr; gap: 4px 20px; padding: 10px 0; border-top: 1px solid var(--line); font-size: 14px; color: var(--ink-2); }
+  .drivers li:first-child { border-top: 0; padding-top: 0; }
+  .drivers .k { font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-3); padding-top: 3px; }
+  .drivers li.main { color: var(--ink); font-size: 15px; }
+  .drivers li.main .k { color: var(--loss); font-weight: 600; }
+  .stores { margin-top: 24px; max-width: 680px; display: grid; gap: 8px; }
+  .stores .row { display: grid; grid-template-columns: 112px 1fr 52px; gap: 14px; align-items: center; font-size: 13px; color: var(--ink-2); }
+  .stores .track { height: 2px; background: var(--line); position: relative; }
+  .stores .fill { position: absolute; left: 0; top: -1px; height: 4px; background: var(--loss); border-radius: 2px; }
+  .stores .fill.up { background: var(--gain); }
+  .stores .v { text-align: right; font-variant-numeric: tabular-nums; }
+  .quiet { color: var(--ink-3); font-size: 15px; }
+
+  /* ------------------------------------------------------------------- stock */
+  .tbl { width: 100%; border-collapse: collapse; }
+  .tbl th { padding: 0 12px 12px 0; text-align: left; font-weight: 500; font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-3); border-bottom: 1px solid var(--line-2); }
+  .tbl td { padding: 18px 12px 18px 0; vertical-align: top; border-bottom: 1px solid var(--line); font-size: 15px; }
+  .tbl td small { display: block; margin-top: 2px; font-size: 13px; color: var(--ink-3); }
+  .tbl .st { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; font-weight: 500; white-space: nowrap; }
+  .tbl .st.act { color: var(--loss); } .tbl .st.watch { color: var(--caution); }
+  .tbl .st i { width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
+  .foot { margin-top: 16px; font-size: 13px; color: var(--ink-3); max-width: 640px; }
+
+  /* --------------------------------------------------------------------- ask */
+  .ask-form { display: flex; align-items: center; gap: 12px; border-bottom: 1px solid var(--ink); }
+  .ask-form input { flex: 1; min-width: 0; padding: 14px 0; border: 0; background: none; outline: 0; font: 400 clamp(19px, 2.4vw, 24px)/1.3 var(--serif); letter-spacing: -0.01em; }
+  .ask-form input::placeholder { color: var(--ink-3); }
+  .ask-form:focus-within { border-bottom-color: var(--accent); box-shadow: 0 1px 0 var(--accent); }
+  .ask-form button { display: inline-flex; align-items: center; gap: 8px; min-height: 44px; padding: 0 4px 0 12px; border: 0; background: none; cursor: pointer; font-size: 14px; font-weight: 500; transition: color .15s; }
+  .ask-form button:hover:not(:disabled) { color: var(--accent); }
+  .ask-form button:disabled { color: var(--ink-3); cursor: progress; }
+  .suggest { display: flex; flex-wrap: wrap; gap: 8px 8px; margin-top: 20px; }
+  .suggest button { min-height: 36px; padding: 0 14px; border: 1px solid var(--line-2); border-radius: 999px; background: none; font-size: 13px; color: var(--ink-2); cursor: pointer; transition: border-color .15s, color .15s; }
+  .suggest button:hover { border-color: var(--ink); color: var(--ink); }
+  .askstatus { margin-top: 18px; font-size: 13px; color: var(--ink-3); max-width: 640px; }
+  .qa { margin-top: 44px; padding-top: 28px; border-top: 1px solid var(--line); animation: rise .35s ease both; }
+  .qa .q { font-size: 13px; color: var(--ink-3); }
+  .qa .a { margin-top: 12px; max-width: 640px; white-space: pre-wrap; font-size: 17px; line-height: 1.6; }
+  .qa .a.error { color: var(--loss); font-size: 15px; }
+  .verdict { display: flex; align-items: center; gap: 8px; margin-top: 18px; font-size: 13px; }
+  .verdict svg { flex: none; }
+  .verdict.ok { color: var(--gain); } .verdict.warn { color: var(--caution); } .verdict.none { color: var(--ink-3); }
+  details.how { margin-top: 14px; font-size: 13px; }
+  details summary { cursor: pointer; list-style: none; color: var(--ink-2); display: inline-flex; align-items: center; gap: 8px; min-height: 32px; }
+  details summary::-webkit-details-marker { display: none; }
+  details summary::before { content: ""; width: 6px; height: 6px; border-right: 1.5px solid currentColor; border-bottom: 1.5px solid currentColor; transform: rotate(-45deg); transition: transform .15s; }
+  details[open] > summary::before { transform: rotate(45deg); }
+  details pre { max-height: 240px; overflow: auto; margin: 6px 0 14px; padding: 14px; border: 1px solid var(--line); border-radius: 4px; font: 12px/1.5 var(--mono); color: var(--ink-2); }
+  .how .meta { margin-top: 8px; color: var(--ink-3); }
+
+  /* ------------------------------------------------------------------- notes */
+  .notes details { border-top: 1px solid var(--line); }
+  .notes details:last-child { border-bottom: 1px solid var(--line); }
+  .notes summary { width: 100%; padding: 14px 0; font-size: 15px; color: var(--ink); }
+  .notes ul { margin: 0 0 18px; padding-left: 22px; color: var(--ink-2); font-size: 14px; max-width: 680px; }
+  .notes li { margin: 6px 0; }
+  .definition { margin-top: var(--space-section); padding: 28px 0 64px; border-top: 1px solid var(--line); font-size: 13px; color: var(--ink-3); max-width: 680px; }
+
+  .error-card { margin-top: 80px; padding: 24px 0; border-top: 1px solid var(--loss); color: var(--loss); }
+  .skeleton { margin-top: 96px; display: grid; gap: 14px; }
+  .skeleton i { display: block; height: 14px; border-radius: 2px; background: var(--line); animation: pulse 1.4s ease-in-out infinite; }
+
+  @keyframes rise { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+  @keyframes pulse { 50% { opacity: .5; } }
+  .fade > * { animation: rise .5s ease both; }
+  .fade > *:nth-child(2) { animation-delay: .05s; } .fade > *:nth-child(3) { animation-delay: .1s; }
+  .fade > *:nth-child(4) { animation-delay: .15s; } .fade > *:nth-child(5) { animation-delay: .2s; }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+
+  /* -------------------------------------------------------------------- wide */
+  @media (min-width: 1100px) {
+    .hero { display: grid; grid-template-columns: var(--left) minmax(0, 1fr); column-gap: var(--gap); align-items: start; }
+    .hero .eyebrow { margin: 20px 0 0; }
+    section.block { display: grid; grid-template-columns: var(--left) minmax(0, 1fr); column-gap: var(--gap); }
+    section.block > .sec-head { position: sticky; top: 32px; align-self: start; }
+    section.block > .body { margin-top: 0; min-width: 0; }
+    .loss-body { display: grid; grid-template-columns: minmax(0, 1.3fr) minmax(0, 1fr); column-gap: clamp(32px, 4vw, 80px); align-items: start; }
+    .loss-body .drivers, .loss-body .stores { max-width: none; margin-top: 28px; }
+    .definition { margin-left: calc(var(--left) + var(--gap)); max-width: 720px; }
+  }
+
+  /* ------------------------------------------------------------------ narrow */
+  @media (max-width: 760px) {
+    .top { padding-top: 20px; } .brand .sep, .brand .page { display: none; }
+    .long { display: none; } .short { display: inline; white-space: nowrap; }
+    .metrics { grid-template-columns: 1fr; }
+    .metric, .metric:first-child, .metric:last-child { padding: 28px 0; border-left: 0; border-top: 1px solid var(--line); }
+    .metric:first-child { border-top: 0; padding-top: 0; }
+    .loss-head { flex-direction: column; gap: 14px; } .loss .shift { text-align: left; }
+    .drivers li { grid-template-columns: 1fr; }
+    .tbl thead { display: none; }
+    .tbl, .tbl tbody, .tbl td { display: block; width: 100%; }
+    .tbl tr { display: grid; grid-template-columns: 1fr 1fr; gap: 14px 20px; padding: 22px 0; border-bottom: 1px solid var(--line); }
+    .tbl td { padding: 0; border: 0; }
+    .tbl td:nth-child(1), .tbl td:nth-child(2) { grid-column: 1 / -1; }
+    .tbl td[data-label]::before { content: attr(data-label); display: block; margin-bottom: 2px; font-size: 12px; letter-spacing: 0.12em; text-transform: uppercase; color: var(--ink-3); }
+    .stores .row { grid-template-columns: 88px 1fr 48px; }
+    .suggest button, details summary { min-height: 44px; }
+    .hero .eyebrow { margin-top: 0; }
+  }
 </style>
 </head>
 <body>
-<main>
-  <header>
-    <h1 id="title">Peakfuel on QuickShelf</h1>
-    <div><span id="asof" class="muted"></span> <span id="trustchip" class="chip"></span></div>
+<div class="wrap">
+  <header class="top">
+    <div class="brand">
+      <svg width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 19 9 8l4 6 3-4 6 9" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round"/><circle cx="9" cy="8" r="2" fill="var(--accent)"/></svg>
+      <span class="name" id="brandname">Peakfuel</span><span class="sep"></span><span class="page">Morning view</span>
+    </div>
+    <div class="status"><span id="asof" class="long"></span><span id="asofs" class="short"></span><span class="dot" id="dot"></span><span id="trusttext" class="long"></span><span id="trustshort" class="short"></span></div>
   </header>
-  <div id="root"><div class="card muted">Loading…</div></div>
-</main>
+  <main id="root"><div class="skeleton" aria-hidden="true"><i style="width:30%"></i><i style="width:55%;height:96px"></i><i style="width:70%"></i></div></main>
+</div>
 
 <script>
 const $ = (id) => document.getElementById(id);
 const esc = (s) => String(s).replace(/[&<>"']/g, (c) => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
-const pct = (v, d = 1) => (v === null || v === undefined) ? "not measured" : (v * 100).toFixed(d) + "%";
-const prettyDay = (d) => new Date(d + "T00:00:00").toLocaleDateString("en-GB", {day: "numeric", month: "short"});
-const KIND = {competitor_ads: "Competitor ads", competitor_organic: "Competitor organic gain", our_ads: "Our ads cut", stock: "Stock", unclear: "No clear driver"};
+const MINUS = "−";
+const pctText = (v, d = 1) => (v === null || v === undefined) ? null : (v * 100).toFixed(d);
+const day = (d) => new Date(d + "T00:00:00");
+const shortDay = (d) => day(d).toLocaleDateString("en-GB", {day: "numeric", month: "short"});
+const longDay = (d) => day(d).toLocaleDateString("en-GB", {day: "numeric", month: "long", year: "numeric"});
+const nb = (t) => t.replace(/(\d) (pts|%)/g, "$1 $2").replace(/\bper store per day\b/g, "per store per day");   // keep a number with its unit
+const signed = (v, d = 1) => (v < 0 ? MINUS : v > 0 ? "+" : "") + Math.abs(v).toFixed(d);
+const KIND = {competitor_ads: "Competitor ads", competitor_organic: "Competitor gain", our_ads: "Our ads", stock: "Stock", unclear: "No clear driver"};
+const TRUST = {trusted: "First-screen data trusted", caveat: "Trusted with caveats", not_trusted: "Some data not trusted"};
 
-function deltaHtml(points, text) {
-  if (points === null || points === undefined) return `<span class="delta flat">not enough trusted days to compare</span>`;
+function delta(points, note) {
+  if (points === null || points === undefined) return `<span class="d flat">Not enough trusted days to compare</span>`;
   const cls = Math.abs(points) < 0.5 ? "flat" : points < 0 ? "down" : "up";
-  const arrow = cls === "flat" ? "▬" : points < 0 ? "▼" : "▲";
-  return `<span class="delta ${cls}">${arrow} ${Math.abs(points).toFixed(1)} pts</span> <span class="muted">${esc(text)}</span>`;
+  const text = cls === "flat" ? "Little change" : `${points < 0 ? "Down" : "Up"} ${Math.abs(points).toFixed(1)} pts`;
+  return `<span class="d ${cls}">${text}</span>${note ? ` <span class="d-note">${esc(note)}</span>` : ""}`;
 }
 
-function spark(series, recent) {
-  const W = 300, H = 56, pad = 4;
-  const vals = series.map((p) => p.value).filter((v) => v !== null);
+function spark(series, recent, label) {
+  const W = 320, H = 56, pad = 4, vals = series.map((p) => p.value).filter((v) => v !== null);
   if (vals.length < 2) return "";
   let lo = Math.min(...vals), hi = Math.max(...vals);
-  const span = hi - lo || 0.01; lo -= span * 0.15; hi += span * 0.15;
+  const span = hi - lo || 0.01; lo -= span * 0.18; hi += span * 0.18;
   const x = (i) => pad + (i * (W - 2 * pad)) / (series.length - 1);
   const y = (v) => H - pad - ((v - lo) / (hi - lo)) * (H - 2 * pad);
-  const shade = series.map((p, i) => recent.includes(p.day) ? i : -1).filter((i) => i >= 0);
+  const inRecent = series.map((p, i) => recent.includes(p.day) ? i : -1).filter((i) => i >= 0);
+  const band = inRecent.length ? `<rect x="${x(inRecent[0]) - 6}" y="0" width="${x(inRecent.at(-1)) - x(inRecent[0]) + 12}" height="${H}" fill="var(--ink)" opacity=".05" rx="2"/>` : "";
   let path = "", pen = false;
-  series.forEach((p, i) => {
-    if (p.value === null) { pen = false; return; }
-    path += `${pen ? "L" : "M"}${x(i).toFixed(1)},${y(p.value).toFixed(1)} `; pen = true;
-  });
-  const gaps = series.map((p, i) => p.value === null ? `<line x1="${x(i)}" x2="${x(i)}" y1="${pad}" y2="${H - pad}" stroke="var(--bad)" stroke-dasharray="2 3"><title>${prettyDay(p.day)}: not measured</title></line>` : "").join("");
-  const dots = series.map((p, i) => p.value === null ? "" : `<circle cx="${x(i).toFixed(1)}" cy="${y(p.value).toFixed(1)}" r="${i === series.length - 1 ? 3.5 : 1.8}" fill="var(--accent)"><title>${prettyDay(p.day)}: ${pct(p.value)}</title></circle>`).join("");
-  const band = shade.length ? `<rect x="${x(shade[0]) - 4}" y="0" width="${x(shade[shade.length - 1]) - x(shade[0]) + 8}" height="${H}" fill="var(--accent-bg)" rx="4"></rect>` : "";
-  return `<svg class="spark" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="Organic share, last ${series.length} days">${band}${gaps}<path d="${path}" fill="none" stroke="var(--accent)" stroke-width="2" vector-effect="non-scaling-stroke"/>${dots}</svg>
-          <div class="row muted" style="font-size:.75rem"><span>${prettyDay(series[0].day)}</span><span>shaded: last 3 days</span><span>${prettyDay(series[series.length - 1].day)}</span></div>`;
+  series.forEach((p, i) => { if (p.value === null) { pen = false; return; } path += `${pen ? "L" : "M"}${x(i).toFixed(1)} ${y(p.value).toFixed(1)}`; pen = true; });
+  const gaps = series.map((p, i) => p.value === null ? `<line x1="${x(i)}" x2="${x(i)}" y1="6" y2="${H - 6}" stroke="var(--loss)" stroke-width="1" stroke-dasharray="1 4" stroke-linecap="round"><title>${shortDay(p.day)}: not measured</title></line>` : "").join("");
+  const last = series.length - 1;
+  const points = series.map((p, i) => p.value === null ? "" : `<i class="pt${i === last ? " last" : ""}" style="left:${(x(i) / W * 100).toFixed(2)}%;top:${(y(p.value) / H * 100).toFixed(2)}%" title="${shortDay(p.day)}: ${pctText(p.value)}%"></i>`).join("");
+  return `<div class="spark-wrap"><svg class="spark" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" role="img" aria-label="${esc(label)}, ${series.length} days">${band}${gaps}<path d="${path}" fill="none" stroke="var(--ink)" stroke-width="1.5" stroke-linejoin="round" stroke-linecap="round" vector-effect="non-scaling-stroke"/></svg>${points}</div>
+    <div class="spark-axis"><span>${shortDay(series[0].day)}</span><span>${shortDay(series[last].day)}</span></div>`;
 }
 
-function visibilityCard(label, v, recent) {
-  const o = v.organic, p = v.paid;
-  const name = label === "All stores" ? "All stores" : label;
-  return `<div class="card">
-    <div class="muted">${esc(name)} · organic first-screen share</div>
-    <div class="big">${pct(o.latest)}</div>
-    <div>${deltaHtml(o.delta_points, "vs the 7 days before")}</div>
-    ${spark(o.series, recent)}
-    <div class="row" style="margin-top:10px"><span class="muted">Paid (rented): <b>${pct(p.latest)}</b></span>
-      <span>${deltaHtml(p.delta_points, "")}</span></div>
+function metric(label, v, recent) {
+  const o = v.organic, p = v.paid, value = pctText(o.latest);
+  return `<div class="metric">
+    <div class="label">${esc(label)}</div>
+    <div class="value num">${value === null ? `<span class="quiet">Not measured</span>` : `${value}<small>%</small>`}</div>
+    <div class="delta">${delta(o.delta_points, "vs the 7 days before")}</div>
+    ${spark(o.series, recent, `${label} organic share`)}
+    <div class="paid"><span class="pl">Paid, rented slots</span><span class="pv"><b class="num">${pctText(p.latest) ?? "—"}%</b> ${p.delta_points === null ? "" : `<span class="num d-note">${Math.abs(p.delta_points) < 0.5 ? "little change" : `${p.delta_points < 0 ? "down" : "up"} ${Math.abs(p.delta_points).toFixed(1)} pts`}</span>`}</span></div>
   </div>`;
 }
 
-function lossCard(l) {
-  const mainCause = l.causes.find((c) => c.kind === l.primary);
-  const others = l.causes.filter((c) => c !== mainCause);
+function loss(l) {
+  const main = l.causes.find((c) => c.kind === l.primary), others = l.causes.filter((c) => c !== main);
   const worst = Math.max(...l.stores.map((s) => Math.abs(s.delta)), 0.01);
-  const bars = l.stores.map((s) => `<div class="bar"><span>${esc(s.store)}</span><span class="track"><span class="fill ${s.delta > 0 ? "up" : ""}" style="display:block;width:${Math.min(100, Math.abs(s.delta) / worst * 100)}%"></span></span><span class="val">${(s.delta * 100).toFixed(1)}</span></div>`).join("");
-  return `<div class="card loss">
-    <div class="row"><h3>${esc(l.keyword)} · ${esc(l.city)}</h3><span class="muted">${l.volume.toLocaleString()} searches a month</span></div>
-    <div style="margin-top:6px"><b>${pct(l.before)} → ${pct(l.after)}</b> <span class="delta down">(${(l.delta * 100).toFixed(1)} pts)</span>
-      <span class="muted"> · costs ${Math.abs(l.contribution * 100).toFixed(2)} pts of the overall share</span></div>
-    <ul class="evidence">
-      ${mainCause ? `<li><span class="tag ${esc(mainCause.kind)}">${esc(KIND[mainCause.kind])}</span> ${esc(mainCause.evidence)}</li>` : `<li><span class="tag unclear">${KIND.unclear}</span> No competitor or ad change in the data explains it.</li>`}
-      ${others.map((c) => `<li class="minor"><span class="tag ${esc(c.kind)}">${esc(KIND[c.kind])}</span> ${esc(c.evidence)}</li>`).join("")}
+  return `<article class="loss">
+    <div class="loss-head">
+      <div><h3>${esc(l.keyword[0].toUpperCase() + l.keyword.slice(1))}</h3><div class="where">${esc(l.city)} · ${l.volume.toLocaleString()} searches a month</div></div>
+      <div class="shift"><div class="delta-big num d down">${signed(l.delta * 100)}<span style="font-size:.4em;margin-left:4px">pts</span></div>
+        <div class="path num">${pctText(l.before)}% ${"→"} ${pctText(l.after)}%</div></div>
+    </div>
+    <div class="loss-body"><ul class="drivers">
+      ${main ? `<li class="main"><span class="k">${esc(KIND[main.kind])}</span><span>${esc(main.evidence)}</span></li>` : `<li class="main"><span class="k">${KIND.unclear}</span><span>No competitor or ad change in the data explains it.</span></li>`}
+      ${others.map((c) => `<li><span class="k">${esc(KIND[c.kind])}</span><span>${esc(c.evidence)}</span></li>`).join("")}
     </ul>
-    <div class="bars" aria-label="Change in organic share by store, points">${bars}</div>
-  </div>`;
+    <div class="stores" role="list" aria-label="Change in organic share by store, in points">${l.stores.map((s) => `<div class="row" role="listitem"><span>${esc(s.store)}</span><span class="track"><span class="fill ${s.delta > 0 ? "up" : ""}" style="width:${Math.min(100, Math.abs(s.delta) / worst * 100)}%"></span></span><span class="v">${signed(s.delta * 100)}</span></div>`).join("")}</div></div>
+  </article>`;
 }
 
-function stockTable(rows) {
-  if (!rows.length) return `<div class="card muted">No Peakfuel product has been out of stock for 2 or more days in a row.</div>`;
-  return `<div class="card"><table>
-    <thead><tr><th>Status</th><th>Product</th><th>Store</th><th>Out of stock</th><th>Best position</th></tr></thead>
-    <tbody>${rows.map((r) => `<tr><td><span class="badge ${esc(r.severity)}">${r.severity === "act" ? "Act now" : "Watch"}</span></td>
-      <td>${esc(r.product)}<div class="muted">${esc(r.product_id)} · ${esc(r.keywords.join(", "))}</div></td>
-      <td>${esc(r.store)}<div class="muted">${esc(r.city)}</div></td>
-      <td>${r.days} days<div class="muted">since ${prettyDay(r.since)}</div></td><td>${r.best_position}${r.best_position <= 8 ? `<div class="muted">first screen</div>` : ""}</td></tr>`).join("")}</tbody></table>
-    <p class="muted" style="margin:10px 0 0">Out of stock means every listing of the product was. 2-day gaps are often noise, so they are only "Watch"; 3 or more days are not. "First screen" means shoppers can see it but not buy it.</p></div>`;
+function stock(rows) {
+  if (!rows.length) return `<p class="quiet">No Peakfuel product has been out of stock for two or more days in a row.</p>`;
+  return `<table class="tbl"><thead><tr><th>Status</th><th>Product</th><th>Store</th><th>Out of stock</th><th>Best position</th></tr></thead><tbody>
+    ${rows.map((r) => `<tr>
+      <td><span class="st ${esc(r.severity)}"><i></i>${r.severity === "act" ? "Act now" : "Watch"}</span></td>
+      <td>${esc(r.product)}<small>${esc(r.product_id)} · ${esc(r.keywords.join(", "))}</small></td>
+      <td data-label="Store">${esc(r.store)}<small>${esc(r.city)}</small></td>
+      <td class="num" data-label="Out of stock">${r.days} days<small>since ${shortDay(r.since)}</small></td>
+      <td class="num" data-label="Best position">${r.best_position}${r.best_position <= 8 ? `<small>on the first screen</small>` : ""}</td></tr>`).join("")}</tbody></table>
+    <p class="foot">Out of stock means every listing of the product was. Two days is often noise, so it is only a watch; three or more is not. On the first screen, shoppers can see a product but not buy it.</p>`;
 }
 
 function notes(page) {
   const by = (k) => page.notes.filter((n) => n.kind === k).map((n) => `<li>${esc(n.text)}</li>`).join("");
-  const parts = [["Not measured", by("not_measured")], ["Real zeros", by("legit_zero")], ["Freshness", by("freshness")], ["Limits of this data", by("limit")]];
-  return `<div class="card"><p style="margin:0">${esc(page.trust.text)}</p>
-    ${parts.filter(([, h]) => h).map(([t, h]) => `<details><summary>${t}</summary><ul>${h}</ul></details>`).join("")}</div>`;
+  const parts = [["Not measured", by("not_measured")], ["Real zeros", by("legit_zero")], ["Freshness", by("freshness")], ["What this data cannot tell you", by("limit")]];
+  return `<div class="notes">${parts.filter(([, h]) => h).map(([t, h]) => `<details><summary>${t}</summary><ul>${h}</ul></details>`).join("")}</div>`;
 }
+
+const SUGGESTIONS = ["How did we do on protein bar this week?", "Which keywords did we lose ground on in Bengaluru?", "Who took our slots on protein bar in Bengaluru?", "Is anything out of stock that shouldn't be?", "What can't this data tell me?"];
+const ICON_OK = `<svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><circle cx="7" cy="7" r="6.2" fill="none" stroke="currentColor"/><path d="M4.2 7.2 6.2 9.2 9.9 5.2" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+const ICON_WARN = `<svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M7 1.3 13 12H1z" fill="none" stroke="currentColor" stroke-linejoin="round"/><path d="M7 5.4v3M7 10v.1" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>`;
 
 function render(page) {
-  $("title").textContent = `${page.brand} on QuickShelf · morning view`;
-  $("asof").textContent = `Data through ${prettyDay(page.latest_day)} ${page.latest_day.slice(0, 4)}`;
-  const chip = $("trustchip");
-  chip.className = "chip " + page.trust.status;
-  chip.textContent = {trusted: "First-screen data trusted", caveat: "Trusted with caveats", not_trusted: "Some data not trusted"}[page.trust.status];
-  const v = page.visibility, labels = Object.keys(v);
-  $("root").innerHTML = `
-    <div class="card"><div class="headline">${esc(page.headline)}</div></div>
-    <h2>How visible were we? Organic is owned, paid is rented</h2>
-    <div class="grid">${labels.map((l) => visibilityCard(l, v[l], page.recent_days)).join("")}</div>
-    <h2>Where we lost ground</h2>
-    ${page.losers.length ? page.losers.map(lossCard).join("") : `<div class="card muted">No keyword in any city moved beyond normal day-to-day variation.</div>`}
-    ${page.gainers.length ? `<p class="muted">Gaining: ${page.gainers.map((g) => `${esc(g.keyword)} in ${esc(g.city)} (+${(g.delta * 100).toFixed(1)} pts)`).join(", ")}.</p>` : ""}
-    <h2>Is anything out of stock that shouldn't be?</h2>
-    ${stockTable(page.stock)}
-    <h2>Ask a question</h2>
-    <div class="card ask">
-      <form id="askform"><label for="q" class="muted" style="display:none">Your question</label>
+  $("brandname").textContent = page.brand;
+  document.title = `${page.brand} · Morning view`;
+  $("asof").textContent = longDay(page.latest_day);
+  $("asofs").textContent = shortDay(page.latest_day);
+  $("dot").className = "dot " + page.trust.status;
+  $("trusttext").textContent = TRUST[page.trust.status];
+  $("trustshort").textContent = {trusted: "Trusted", caveat: "Caveats", not_trusted: "Not trusted"}[page.trust.status];
+  const all = page.visibility["All stores"], org = all.organic, value = pctText(org.latest);
+  const sentences = page.headline.split(/(?<=\.)\s+(?=[A-Z])/);
+  const lede = (sentences.length > 1 ? sentences.slice(1).join(" ") : page.headline).replace(/([(\s])-(?=\d)/g, "$1" + MINUS);   // a true minus sign
+  const ledeText = nb(lede);
+  const labels = Object.keys(page.visibility);
+  const head = (n, title, lede) => `<div class="sec-head"><h2 class="sec"><span class="n">${n}</span>${title}</h2>${lede ? `<p class="sec-lede">${lede}</p>` : ""}</div>`;
+  $("root").innerHTML = `<div class="fade">
+    <section class="hero" aria-label="${esc(sentences[0])}">
+      <p class="eyebrow">Organic share of the first screen</p>
+      <div class="hero-body">
+        <div class="hero-figure-wrap"><div class="big num">${value === null ? "—" : `${value}<small>%</small>`}</div>
+          <div class="hero-delta">${delta(org.delta_points, "over the last 3 days, against the 7 before")}</div></div>
+        <p class="lede">${esc(ledeText)}</p>
+      </div>
+    </section>
+    <section class="block">${head("01", "Visibility", "Organic slots are earned and stay if the budget stops. Paid slots are rented. They are never added together.")}
+      <div class="body metrics">${labels.map((l) => metric(l, page.visibility[l], page.recent_days)).join("")}</div></section>
+    <section class="block">${head("02", "Where we lost ground", "Keyword and city moves beyond normal day-to-day variation, ranked by what they cost the overall share.")}
+      <div class="body">${page.losers.length ? page.losers.map(loss).join("") : `<p class="quiet">No keyword in any city moved beyond normal day-to-day variation.</p>`}
+      ${page.gainers.length ? `<p class="quiet" style="margin-top:28px">Gaining: ${page.gainers.map((g) => `${esc(g.keyword)} in ${esc(g.city)} (${signed(g.delta * 100)} pts)`).join(", ")}.</p>` : ""}</div></section>
+    <section class="block">${head("03", "Stock", "Our products out of stock on every listing, two or more days in a row.")}<div class="body">${stock(page.stock)}</div></section>
+    <section class="block">${head("04", "Ask", "Plain-English questions, answered only from this data. Every figure in an answer is checked.")}
+      <div class="body"><form class="ask-form" id="askform"><label class="sr" for="q">Your question</label>
         <input id="q" maxlength="500" placeholder="How did we do on protein bar this week?" autocomplete="off">
-        <button id="askbtn" type="submit">Ask</button></form>
-      <div class="chips">${["How did we do on protein bar this week?", "Which keywords did we lose ground on in Bengaluru?", "Who took our slots on protein bar in Bengaluru?", "Is anything out of stock that shouldn't be?", "What can't this data tell me?"].map((t) => `<button class="chip-btn" type="button">${esc(t)}</button>`).join("")}</div>
-      <p id="askstatus" class="muted" style="margin:10px 0 0"></p>
-      <div id="answers" aria-live="polite"></div>
-    </div>
-    <h2>What this page does not know</h2>
-    ${notes(page)}
-    <footer class="muted">Share = our slots ÷ first-screen slots (positions 1-8), averaged over stores and weighted by each keyword's monthly searches.
-      Change = last 3 days against the 7 days before them, leaving out the day in between. A move counts only if it is more than twice its normal day-to-day noise.
-      Drivers show what changed alongside a loss; they do not prove cause.</footer>`;
+        <button id="askbtn" type="submit">Ask <svg width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="M2 8h11M9 4l4 4-4 4" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button></form>
+        <div class="suggest">${SUGGESTIONS.map((t) => `<button type="button">${esc(t)}</button>`).join("")}</div>
+        <p class="askstatus" id="askstatus"></p><div id="answers" aria-live="polite"></div></div></section>
+    <section class="block">${head("05", "What this page does not know", esc(page.trust.text))}<div class="body">${notes(page)}</div></section>
+    <footer class="definition">Share is our slots divided by first-screen slots (positions 1 to 8), averaged over stores and weighted by each keyword's monthly searches.
+      A change compares the last 3 days with the 7 before them, leaving out the day between, and counts only when it is more than twice its normal day-to-day noise.
+      Drivers show what changed alongside a loss; they do not prove cause.</footer></div>`;
+  wireAsk();
 }
 
+/* ------------------------------------------------------------------- ask */
 const history = [];
-function groundHtml(g) {
-  if (g.checked === 0) return `<span class="ground none">No figures to check</span>`;
-  if (!g.unverified.length) return `<span class="ground ok">All ${g.checked} figures in this answer appear in the data below${g.repaired ? " (corrected after a check)" : ""}</span>`;
-  return `<span class="ground warn">${g.unverified.length} of ${g.checked} figures could not be verified: ${esc(g.unverified.join(", "))}. Do not rely on them.</span>`;
+function verdict(g) {
+  if (g.checked === 0) return `<div class="verdict none">${ICON_OK}<span>No figures to check</span></div>`;
+  if (!g.unverified.length) return `<div class="verdict ok">${ICON_OK}<span>All ${g.checked} figures appear in the data${g.repaired ? " (corrected after a check)" : ""}</span></div>`;
+  return `<div class="verdict warn">${ICON_WARN}<span>${g.unverified.length} of ${g.checked} figures could not be verified: ${esc(g.unverified.join(", "))}. Do not rely on them.</span></div>`;
 }
-function traceHtml(trace) {
-  if (!trace.length) return `<p class="muted">The model called no tools, so nothing here backs this answer.</p>`;
-  return trace.map((t) => `<details><summary>${esc(t.name)}(${esc(Object.entries(t.input).map(([k, v]) => k + "=" + v).join(", "))})${t.error ? " – error" : ""}</summary>
-    <pre class="json">${esc(JSON.stringify(t.error ? {error: t.error} : t.result, null, 1))}</pre></details>`).join("");
+function lookups(trace) {
+  if (!trace.length) return `<p class="meta">The assistant looked nothing up, so nothing backs this answer.</p>`;
+  return trace.map((t) => `<details><summary>${esc(t.name)}(${esc(Object.entries(t.input).map(([k, v]) => `${k}=${v}`).join(", "))})${t.error ? " · error" : ""}</summary><pre>${esc(JSON.stringify(t.error ? {error: t.error} : t.result, null, 1))}</pre></details>`).join("");
 }
 async function ask(question) {
-  const btn = $("askbtn"), status = $("askstatus");
-  btn.disabled = true; status.textContent = "Thinking…";
-  const box = document.createElement("div"); box.className = "qa";
+  const btn = $("askbtn"), status = $("askstatus"), box = document.createElement("div");
+  box.className = "qa"; btn.disabled = true; status.textContent = "Looking at the data…";
   try {
     const r = await fetch("/api/ask", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({question, history: history.slice(-3)})});
     const body = await r.json();
     if (!r.ok) throw new Error(body.error || r.statusText);
     history.push([question, body.text]);
-    box.innerHTML = `<div class="q">${esc(question)}</div><div class="a">${esc(body.text)}</div>${groundHtml(body.grounding)}
-      ${body.truncated ? `<div class="muted">This answer was cut off.</div>` : ""}
-      <details><summary>How we know: ${body.tool_trace.length} data lookup${body.tool_trace.length === 1 ? "" : "s"}</summary>${traceHtml(body.tool_trace)}
-        <p class="muted">${body.engine === "local" ? "Built-in rule-based assistant (no model key)" : esc(body.model)}${body.usage.input_tokens ? ` · ${body.usage.input_tokens} tokens in, ${body.usage.output_tokens} out` : ""}</p></details>`;
+    const n = body.tool_trace.length;
+    box.innerHTML = `<div class="q">${esc(question)}</div><div class="a">${esc(body.text)}</div>${verdict(body.grounding)}
+      ${body.truncated ? `<p class="meta quiet">This answer was cut off.</p>` : ""}
+      <details class="how"><summary>How we know · ${n} lookup${n === 1 ? "" : "s"}</summary>${lookups(body.tool_trace)}
+        <p class="meta">${body.engine === "local" ? "Built-in rule-based assistant, no model key" : esc(body.model)}${body.usage.input_tokens ? ` · ${body.usage.input_tokens} tokens in, ${body.usage.output_tokens} out` : ""}</p></details>`;
     status.textContent = "";
   } catch (e) {
-    box.innerHTML = `<div class="q">${esc(question)}</div><div class="a error" style="padding:8px;border-radius:8px">${esc(e.message)}</div>`;
-    status.textContent = "";
+    box.innerHTML = `<div class="q">${esc(question)}</div><div class="a error">${esc(e.message)}</div>`; status.textContent = "";
   }
   $("answers").prepend(box); btn.disabled = false;
 }
 function wireAsk() {
   $("askform").addEventListener("submit", (e) => { e.preventDefault(); const q = $("q").value.trim(); if (q) { $("q").value = ""; ask(q); } });
-  document.querySelectorAll(".chip-btn").forEach((b) => b.addEventListener("click", () => ask(b.textContent)));
+  document.querySelectorAll(".suggest button").forEach((b) => b.addEventListener("click", () => ask(b.textContent)));
   fetch("/api/ask/status").then((r) => r.json()).then((s) => {
     $("askstatus").textContent = s.engine === "local"
-      ? "No GROQ_API_KEY is set, so a built-in rule-based assistant answers. It understands a fixed set of question types (visibility, competitors, losses, stock, data quality) and says when it cannot answer. Set GROQ_API_KEY and restart the server to use a language model."
+      ? "No GROQ_API_KEY is set, so a built-in rule-based assistant answers a fixed set of question types and says when it cannot. Set the key and restart the server to use a language model."
       : `Answered by ${s.model} on Groq. Every figure in an answer is checked against the data.`;
   }).catch(() => {});
 }
@@ -244,10 +411,7 @@ fetch("/api/page").then(async (r) => {
   const body = await r.json();
   if (!r.ok) throw new Error(body.error || r.statusText);
   render(body);
-  wireAsk();
-}).catch((e) => {
-  $("root").innerHTML = `<div class="card error"><b>Cannot show the page.</b><br>${esc(e.message)}</div>`;
-});
+}).catch((e) => { $("root").innerHTML = `<div class="error-card"><b>This page cannot be shown.</b><br>${esc(e.message)}</div>`; });
 </script>
 </body>
 </html>
