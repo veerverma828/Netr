@@ -1,47 +1,59 @@
 # Part 2: QuickShelf pipeline for Peakfuel
 
-**Status: in progress.** Built so far: the mock's behaviour has been measured
-([EXPLORATION.md](EXPLORATION.md)), the crawler (resumable), the storage layer, the checks, the page and the ask-box.
-The ask-box has never been run against a live model service (no key was available while
-building); everything else it depends on is tested. Sections marked *to write* are required by the brief and are filled in as each
-piece is finished.
+A pipeline that crawls QuickShelf (a practice quick-commerce platform), stores what it finds, checks whether the
+data can be trusted, and shows Peakfuel's brand manager one morning page with an ask-box. The mock's behaviour is
+measured in [EXPLORATION.md](EXPLORATION.md). Everything here is tested (160 tests). The one thing never run is the
+ask-box against a live model service, because no key was available while building; see "How I know it is right".
 
 ## How to run it
-Python 3.10+. Built and tested on 3.14.
+Python 3.10+ (built and tested on 3.14). Run everything from this folder, in PowerShell.
 
+**1. Install**
 ```powershell
 pip install -r requirements.txt
-python quickshelf_mock.py            # terminal 1: the fake platform on http://127.0.0.1:8765
-python crawl.py                      # terminal 2: about 13 minutes; safe to stop (Ctrl+C) and run again
-python build.py                      # turns the crawl into tables and views (a second)
-python check.py                      # judges whether the data can be trusted, lists what was not measured
-python server.py                     # the morning page and ask-box at http://127.0.0.1:8000
-python eval.py tools                 # how we know the ask-box is right (no key needed)
-python eval.py local                 # golden questions through the no-key fallback
-python -m unittest discover -s tests -t .
 ```
 
-`crawl.py` and `build.py` both write `data/quickshelf.db`. Useful options: `crawl.py --days 2026-11-14`
-for one day, `--retry-unavailable` to retry pages that failed with 502 earlier. The ask-box uses a
-language model if a key is set in `.env` or your terminal (never in chat or a committed file) and a built-in rule-based
-fallback otherwise. Any OpenAI-compatible service works:
+**2. Start the fake platform** and leave it running in its own terminal (`http://127.0.0.1:8765`)
+```powershell
+python quickshelf_mock.py
+```
 
+**3. In a second terminal, build the data.** The database is not in the repository, so do this first.
+```powershell
+python crawl.py     # about 13 minutes; safe to stop with Ctrl+C and run again, it resumes
+python build.py     # turns the crawl into tables and views (a second)
+python check.py     # decides what can be trusted and lists what was not measured
+```
+
+**4. Open the page**
+```powershell
+python server.py    # http://127.0.0.1:8000
+```
+The ask-box works straight away with its built-in fallback. To use a language model, add a key first (below).
+
+**Optional: a language model for the ask-box.** Copy the example file, open `.env` and fill in the key yourself:
+```powershell
+copy .env.example .env
+```
 | Variable | Meaning |
 |---|---|
-| `OPENAI_API_KEY` | The key. Required for a language model. `GROQ_API_KEY` is accepted as the same thing |
-| `OPENAI_BASE_URL` | Optional. The service's address; leave unset for OpenAI. If the key starts with `gsk_` (a Groq key) Groq's address is used automatically |
-| `OPENAI_MODEL` | Optional. Defaults to `llama-3.3-70b-versatile` for Groq and `gpt-4o-mini` otherwise (`GROQ_MODEL` accepted) |
+| `OPENAI_API_KEY` | The key. Any OpenAI-compatible service works. `GROQ_API_KEY` is accepted as the same thing. A Groq key (starts with `gsk_`) selects Groq's address by itself |
+| `OPENAI_BASE_URL` | Optional. Only for services other than OpenAI or Groq |
+| `OPENAI_MODEL` | Optional. Defaults to `llama-3.3-70b-versatile` for Groq and `gpt-4o-mini` otherwise (`GROQ_MODEL` accepted). Pick a model that supports tool calls |
 
-Put them in a `.env` file next to `server.py` (copy `.env.example`; `.env` is ignored by git, so a key never
-gets committed), or set them in your terminal. A variable set in the terminal overrides the file. Restart the
-server after changing either.
+`.env` is ignored by git, so a key is never committed. A variable set in the terminal overrides the file. Restart the
+server after changing either. Never paste a key into a chat or a committed file.
 
+**Checks you can run**
 ```powershell
-copy .env.example .env     # then open .env and fill in OPENAI_API_KEY
+python -m unittest discover -s tests -t .   # all 160 tests, no key and no network needed
+python eval.py tools                        # do the tools return every figure a correct answer needs (no key)
+python eval.py local                        # golden questions through the no-key fallback
+python eval.py live                         # the same through your model; asks before using your quota
 ```
 
-There is one client, so nothing to choose between. `python eval.py live` runs the golden questions through
-it (it asks first). Only the Groq path has been written against its documentation; none has been run live.
+Useful options: `crawl.py --days 2026-11-14` for one day, `--retry-unavailable` to retry pages that failed with
+502 earlier. Both `crawl.py` and `build.py` write `data/quickshelf.db`.
 
 ## Main choices and why
 
@@ -212,13 +224,86 @@ These findings shape the crawler and checks (details and numbers in EXPLORATION.
 - One slow store (`S10`).
 
 ## What I left out
-*To write.*
+Some of this was the deadline, and some was a choice. I would do all of it with more time.
+
+- **A plain HTML page instead of React.** I normally build front ends in React. For this deadline I used one
+  HTML file with inline SVG charts, which needs no build step and is easy to read and change. With more time I
+  would move it to React with real components and a proper chart library.
+- **No automatic scheduling or alerts.** Every run is started by hand, and nothing sends a message when
+  coverage drops. The checks exist (`check.py`); nothing runs them on its own yet. See the next section.
+- **Fewer automated test cases than I would like.** The 160 tests cover the logic: the crawler, the build, the
+  checks, the metrics, the tools and the figure check. They do not cover a full unattended run from start to
+  finish, the page in a real browser, or a live model. I kept this limited for now and plan to add more.
+- **The ask-box has not been run against a live model.** The fallback scored only 9 of 15 on reworded
+  questions. A live run and a larger reworded set would show how well a real model does.
+- **Thresholds are my judgement, not measured.** Trust thresholds, the 3-day and 7-day windows and the
+  "twice the standard error" noise rule were set by me, and the windows were tuned on the data I had. Stores
+  count equally because the data has no traffic numbers.
+- **The page does not say when a change began.** It shows the last 3 days against the 7 before, not "since 11
+  November". The data can answer that; I did not build it.
+- **One brand at a time, and a hand-written duplicate-store file.** The brand is fixed to Peakfuel, and `S07 = S03`
+  comes from a small config file that the build checks against the data. A new duplicate would be missed
+  until someone adds it.
+- **No login on the page, and a per-server rate limit.** The page and ask-box are open to anyone who can reach
+  the server, and the question limit lives in memory. That is fine on a laptop, not on the internet.
+- **Only the practice platform.** The real platform's limits, errors and data may differ from what I measured.
 
 ## Running this every night for 40 stores × 150 keywords × 4 times a day
-*To write.*
+**The size of it.** 40 stores × 150 keywords × 4 runs a day is 24,000 searches a day. Each search can need up to
+three pages, so that is up to about 72,000 page requests a day, or about 18,000 per run. The crawler today paces itself
+at 8 requests a second (the practice platform allows about 12). At that pace, 72,000 requests is about
+2.5 hours of waiting every day, and one run of 18,000 is about 40 minutes, before any retries. If the real platform
+is stricter than the mock, it is longer.
+
+**What breaks first.** The current setup is one script on one machine writing to one SQLite file. Two things
+fail as it grows:
+- **It is too slow.** One script, even with several threads, cannot finish four runs a day on time once the
+  platform is slower or limits us harder.
+- **SQLite allows only one writer at a time.** The crawler saves after every request. With more workers
+  writing at once they queue up behind each other and hit "database is locked" errors.
+
+**What I would do to run it reliably**
+1. **Schedule the 4 daily runs automatically** with cron, or with Airflow if we want retries, history and alerts
+   in one place. Nobody should have to start a crawl.
+2. **Split the work by store across parallel workers**, each with its own rate limit, and proxies if the
+   platform limits by address. A store that is slow or blocked then only delays its own worker.
+3. **Fetch page 1 for all stores first**, then pages 2 and 3. The top of the screen decides visibility, so it
+   is captured fastest, and a late or failed run still gives the most important numbers. The crawler already
+   does page 1 first within a store; this extends the idea across all stores.
+4. **Replace SQLite with PostgreSQL**, so many workers can write safely at the same time. The raw, derived and
+   view layers carry over as they are; the queries are plain SQL.
+5. **Run `check.py` automatically after every batch**, and send a Slack or email alert when data coverage
+   drops. The checks already weight coverage by search volume and say which day and city cannot be trusted.
+
+**Already built that helps.** The crawler resumes after a stop, keeps every attempt, and records what was not
+measured instead of writing zero, so a failed worker leaves a clear gap rather than wrong numbers. None of the
+scaling above has been built or tested; it is a plan.
 
 ## Where I disagreed with the AI's code
-*To write as it happens.*
+I used an AI assistant for this project. These are the places where I did not agree with what it produced or
+proposed, and what I asked for instead.
+
+1. **Which model the ask-box uses.** The plan was a Claude model with a key in an environment variable. I
+   asked for the Groq SDK instead, with a no-key fallback so everything runs and tests without a key.
+2. **One client, not one per provider.** The AI wrote a Groq-only client and pointed out that reviewers with a
+   different provider's key would silently get the weak fallback. I disagreed with the answer it proposed (a
+   separate class for each provider): Groq already speaks the OpenAI protocol, so I asked for one
+   OpenAI-compatible client that detects the provider from the key. I also asked for a `.env` file, where the AI
+   had only described setting terminal variables.
+3. **The first page design.** I sent several rounds of corrections. The first version was a narrow column with
+   large empty sides. The next had too much empty space at the top, with charts cut off. Then the hero figure
+   looked misaligned, wrapped badly and had some low-contrast text. I judged each version on my own screen and
+   asked for the layout, spacing and hierarchy to be fixed.
+4. **Sponsored products in Part 1.** The AI treated sponsored detection as unverified. I looked on the site myself,
+   found no sponsored product, and told it to mark `sponsored` as `no`.
+5. **Extra rows in the Part 1 CSV.** The AI's parser counted six products from a "More to Explore" block as
+   search results for `paneer`. I asked for them to be removed.
+6. **Fresh browser captures for every crawl.** I questioned why Part 1 needs a newly saved capture each time. The
+   reason is that Zepto expires a session within minutes and the crawler stops rather than try to get around its
+   bot protection. I accepted the reason, but it is still a limit: Part 1 cannot run unattended.
+
+**Where I agreed.** The AI recommended merging store `S07` into `S03` because their results were identical. I
+agreed, and set the rule: merge for all analytics and keep both in the raw data, flagged as a duplicate.
 
 ## Note on the mock's source
 I read `quickshelf_mock.py` before exploring it. I did not decode its encoded settings, and
