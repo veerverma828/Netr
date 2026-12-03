@@ -2,7 +2,7 @@
 
 30/30 searches (first 2 result pages), 1,453 rows, all brands. Amul: 78 rows, best position 1 on "dark chocolate" and 2 on "ice cream" in all localities.
 
-**How.** From Chrome DevTools (logged out): address suggestions → coordinates → serving store (`get_page`) → search API. Python (`httpx`, no Playwright/Selenium) replays these with captured headers and cookies, changing search, location and store values only; it creates no signatures. It pauses 3 s, saves each page, resumes, and retries 429s and 5xx errors (tested offline; none seen live).
+**How.** From Chrome DevTools (logged out): address suggestions → coordinates → serving store (`get_page`) → search API. Python (`httpx`, no Playwright/Selenium) replays these with captured headers and cookies, changing search, location and store values only. It creates no signatures or firewall tokens of its own and solves no challenges, which is why a person must capture a session in the browser, and again when Zepto challenges it. It pauses 3 s, saves each page, resumes, and retries 429s and 5xx errors (tested offline; none seen live).
 
 **What I ran into**
 - **AWS WAF challenges, three times.** The crawler stopped; I did not bypass them and recaptured by hand. Two hit old address captures (once through my code's silent fallback, now fixed); one came 8–9 minutes after capture, cause unknown. **This cannot yet run unattended**; daily use needs an approved feed or Zepto's permission.

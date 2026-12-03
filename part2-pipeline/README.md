@@ -1,24 +1,93 @@
 # Part 2: QuickShelf pipeline for Peakfuel
 
+[![Python 3.10+](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)](#how-to-run-it)
+[![Server: FastAPI](https://img.shields.io/badge/Server-FastAPI-009688?logo=fastapi&logoColor=white)](#the-page-one-screen-four-questions)
+[![Storage: SQLite](https://img.shields.io/badge/Storage-SQLite-003B57?logo=sqlite&logoColor=white)](#storage-one-sqlite-file-raw-data-kept-apart-from-derived-data)
+[![Ask-box: OpenAI-compatible](https://img.shields.io/badge/Ask--box-OpenAI--compatible-412991)](#the-ask-box-answers-from-tools-checked-figure-by-figure)
+[![Works without a key](https://img.shields.io/badge/Model%20key-optional-6f42c1)](#optional-a-language-model-for-the-ask-box)
+[![Tests: 181 passing](https://img.shields.io/badge/Tests-181%20passing-2ea44f)](#checks-you-can-run)
+
 A pipeline that crawls QuickShelf (a practice quick-commerce platform), stores what it finds, checks whether the
 data can be trusted, and shows Peakfuel's brand manager one morning page with an ask-box. The mock's behaviour is
 measured in [EXPLORATION.md](EXPLORATION.md). The code has 181 automated tests. The ask-box has been spot-checked against Groq with
-`openai/gpt-oss-120b`; the full question set has not been run against a live model (see "How I know it is right").
+`openai/gpt-oss-120b`; the full question set has not been run against a live model (see ["How I know it is right"](#how-i-know-it-is-right)).
+
+**Jump to:** [Run it](#how-to-run-it) · [How answers are checked](#how-i-know-it-is-right) · [What I left out](#what-i-left-out) · [Scaling plan](#running-this-every-night-for-40-stores--150-keywords--4-times-a-day) · [Disagreements with the AI](#where-i-disagreed-with-the-ais-code)
+
+## Contents
+- [Architecture at a glance](#architecture-at-a-glance)
+- [How to run it](#how-to-run-it)
+  - [Optional: a language model for the ask-box](#optional-a-language-model-for-the-ask-box)
+  - [Checks you can run](#checks-you-can-run)
+- [Main choices and why](#main-choices-and-why)
+  - [Stack](#stack)
+  - [Storage](#storage-one-sqlite-file-raw-data-kept-apart-from-derived-data)
+  - [Checks](#checks-trust-is-decided-before-anything-is-shown)
+  - [The page](#the-page-one-screen-four-questions)
+  - [The ask-box](#the-ask-box-answers-from-tools-checked-figure-by-figure)
+  - [How I know it is right](#how-i-know-it-is-right)
+  - [Store `S07` is merged into `S03`](#store-s07-is-merged-into-s03)
+  - [Data the mock does not reliably give](#data-the-mock-does-not-reliably-give)
+- [What I left out](#what-i-left-out)
+- [Running this every night for 40 stores × 150 keywords × 4 times a day](#running-this-every-night-for-40-stores--150-keywords--4-times-a-day)
+- [Where I disagreed with the AI's code](#where-i-disagreed-with-the-ais-code)
+- [Note on the mock's source](#note-on-the-mocks-source)
+
+---
+
+## Architecture at a glance
+
+Each piece feeds the next, and the page and the ask-box read the same numbers.
+
+```mermaid
+flowchart TB
+    mock["quickshelf_mock.py<br/>practice platform"] -->|HTTP| crawl["crawl.py<br/>resumable crawler"]
+    subgraph db["data/quickshelf.db (SQLite)"]
+        raw[("Raw responses<br/>and every attempt")]
+        derived[("Derived tables<br/>and v_* views")]
+        trust[("Trust verdicts<br/>and measurement notes")]
+    end
+    crawl --> raw
+    raw -->|build.py| derived
+    derived -->|check.py| trust
+    derived --> metrics["pipeline/metrics.py<br/>every number, defined once"]
+    trust --> metrics
+    metrics --> page["server.py + web/index.html<br/>the morning page"]
+    metrics --> tools["Six typed tools"]
+    page -->|question| model["Language model,<br/>or local rules without a key"]
+    model <--> tools
+    model --> verify["Figure check"]
+    verify -->|answer| page
+```
+
+| Piece | Where it lives |
+|---|---|
+| Crawler | `crawl.py`, `pipeline/crawler.py`, `pipeline/fetcher.py`, `pipeline/ledger.py`, `pipeline/validate.py` |
+| Storage | `build.py`, `pipeline/build.py`, `config/store_aliases.json` |
+| Checks | `check.py`, `pipeline/checks.py` |
+| Page | `server.py`, `pipeline/metrics.py`, `web/index.html` |
+| Ask-box | `pipeline/ask.py`, `pipeline/ask_tools.py`, `pipeline/grounding.py`, `pipeline/local_model.py` |
+| Evidence | `eval.py`, `evals/`, `tests/`, [EXPLORATION.md](EXPLORATION.md) |
+
+---
 
 ## How to run it
 Python 3.10+ (built and tested on 3.14). Run everything from this folder, in PowerShell.
 
 **1. Install**
+
 ```powershell
 pip install -r requirements.txt
 ```
 
 **2. Start the fake platform** and leave it running in its own terminal (`http://127.0.0.1:8765`)
+
 ```powershell
 python quickshelf_mock.py
 ```
 
 **3. In a second terminal, build the data.** The database is not in the repository, so do this first.
+
 ```powershell
 python crawl.py     # about 13 minutes; safe to stop with Ctrl+C and run again, it resumes
 python build.py     # turns the crawl into tables and views (a second)
@@ -26,25 +95,32 @@ python check.py     # decides what can be trusted and lists what was not measure
 ```
 
 **4. Open the page**
+
 ```powershell
 python server.py    # http://127.0.0.1:8000
 ```
+
 The ask-box works straight away with its built-in fallback. To use a language model, add a key first (below).
 
-**Optional: a language model for the ask-box.** Copy the example file, open `.env` and fill in the key yourself:
+### Optional: a language model for the ask-box
+Copy the example file, open `.env` and fill in the key yourself:
+
 ```powershell
 copy .env.example .env
 ```
+
 | Variable | Meaning |
 |---|---|
 | `OPENAI_API_KEY` | The key. Any OpenAI-compatible service works. `GROQ_API_KEY` is accepted as the same thing. A Groq key (starts with `gsk_`) selects Groq's address by itself |
 | `OPENAI_BASE_URL` | Optional. Only for services other than OpenAI or Groq |
 | `OPENAI_MODEL` | Optional. Defaults to `openai/gpt-oss-120b` for Groq and `gpt-4o-mini` otherwise (`GROQ_MODEL` accepted). Pick a model that supports tool calls |
 
-`.env` is ignored by git, so a key is never committed. A variable set in the terminal overrides the file. Restart the
-server after changing either. Never paste a key into a chat or a committed file.
+> [!IMPORTANT]
+> `.env` is ignored by git, so a key is never committed. A variable set in the terminal overrides the file. Restart the
+> server after changing either. Never paste a key into a chat or a committed file.
 
-**Checks you can run**
+### Checks you can run
+
 ```powershell
 python -m unittest discover -s tests -t .   # all 181 tests, no key and no network needed
 python eval.py tools                        # do the tools return every figure a correct answer needs (no key)
@@ -52,8 +128,11 @@ python eval.py local                        # golden questions through the no-ke
 python eval.py live                         # the same through your model; asks before using your quota
 ```
 
-Useful options: `crawl.py --days 2026-11-14` for one day, `--retry-unavailable` to retry pages that failed with
-502 earlier. Both `crawl.py` and `build.py` write `data/quickshelf.db`.
+> [!TIP]
+> Useful options: `crawl.py --days 2026-11-14` for one day, `--retry-unavailable` to retry pages that failed with
+> 502 earlier. Both `crawl.py` and `build.py` write `data/quickshelf.db`.
+
+---
 
 ## Main choices and why
 
@@ -105,7 +184,8 @@ crawl 55 of 56 verdicts are `trusted`; the exception is Bengaluru **depth** on 9
 Bengaluru's first-screen numbers that day are trusted, but any metric using positions 9-24
 would show a false drop. `measurement_notes` says this in plain words for the page and ask-box.
 
-Anything that shows numbers must read `trust` first and refuse or label what is not trusted.
+> [!IMPORTANT]
+> Anything that shows numbers must read `trust` first and refuse or label what is not trusted.
 
 ### The page: one screen, four questions
 `python server.py` serves one page (plain HTML, inline SVG charts, no external libraries, works
@@ -176,14 +256,16 @@ lookup and its result, and a verdict on the figures. Design in order of importan
 4. **No silent downgrade.** With no model key a rule-based fallback answers (and says so on the
    page). A key that is set but refused or failing is reported as an error, not quietly replaced.
 
-**What the figure check does not prove.** It shows a number is real, not that it answers the question
-asked, and it does not judge wording ("caused by"). Its rule is deliberately simple: it checks figures
-with a %, "points" or "slots", any decimal, and whole numbers of 100 or more, and ignores dates, ids
-and small plain numbers like "7 days". The evaluation below found the gap in practice.
+> [!WARNING]
+> **What the figure check does not prove.** It shows a number is real, not that it answers the question
+> asked, and it does not judge wording ("caused by"). Its rule is deliberately simple: it checks figures
+> with a %, "points" or "slots", any decimal, and whole numbers of 100 or more, and ignores dates, ids
+> and small plain numbers like "7 days". The evaluation below found the gap in practice.
 
-**How I know it is right** (`python eval.py ...`; expected figures come from `evals/truth.py`, plain SQL
+### How I know it is right
+`python eval.py ...`; expected figures come from `evals/truth.py`, plain SQL
 that shares no code with the app; 33 golden questions across visibility, competitors, losses, stock,
-data quality, things that must be declined, and an ambiguous one):
+data quality, things that must be declined, and an ambiguous one:
 
 | Check | Result |
 |---|---|
@@ -194,7 +276,8 @@ data quality, things that must be declined, and an ambiguous one):
 | No-key fallback on 15 reworded questions it was **not** built for | **9 of 15** |
 | Live language model on the golden questions | **not run**; spot-checked on Groq (below). `python eval.py live` runs the set |
 
-**Live spot check.** I asked `openai/gpt-oss-120b` on Groq eight questions of the kind above and compared
+#### Live spot check
+I asked `openai/gpt-oss-120b` on Groq eight questions of the kind above and compared
 each answer with the tool results by reading it. On that pass six were right and two were wrong: it counted
 three out-of-stock products as four, and it presented the all-stores trend as Pune against Bengaluru. Both
 pass the figure check, which tests numbers, not what they are attached to, and does not read numbers written
@@ -205,23 +288,25 @@ questions were asked again once and answered correctly. This is a small hand che
 Each question used about 4,000 to 4,700 tokens, so on Groq's free tier (8,000 tokens a minute for this model)
 several questions in quick succession can hit the limit.
 
-**Reviewer-style questions.** I also asked the fallback ten questions of the kind in the brief and its
+#### Reviewer-style questions
+I also asked the fallback ten questions of the kind in the brief and its
 background page. It first answered several badly: "is it going up or down" listed losses, "a competitor, our
 ads, or stock" answered only stock, two cities came back as one, and "which stores are worst", "since when"
 and "what happened on 9 November" had no real answer. These are fixed and covered by `tests/test_since.py`.
 Because I fixed the rules against those questions, they show the cases work, not how the fallback copes with
 new wording.
 
-The 33 of 33 only shows the fallback is consistent with its own rules. The reworded set is the
-honest number. Its first run (`evals/report_local_heldout_first_run.md`) was 9 of 15 and exposed a real
-flaw: two questions it should have declined ("How many rupees did protein bar earn us?") got another
-question's real protein bar numbers. The figure check could not catch that. I fixed the rule and
-re-ran: still 9 of 15, but none are answered with another question's numbers, and **no answer in any
-run stated an unverified figure**. After that fix the reworded set is no longer a clean test. I also
-widened the grader's list of refusal phrases after seeing two correct refusals fail it. The
-remaining failures are omissions (no tool called, or a generic "here is what I can answer"), not
-wrong answers. The language model is expected to do better on wording; that is unmeasured until
-the live run, which asks before using your model quota.
+> [!NOTE]
+> The 33 of 33 only shows the fallback is consistent with its own rules. The reworded set is the
+> honest number. Its first run (`evals/report_local_heldout_first_run.md`) was 9 of 15 and exposed a real
+> flaw: two questions it should have declined ("How many rupees did protein bar earn us?") got another
+> question's real protein bar numbers. The figure check could not catch that. I fixed the rule and
+> re-ran: still 9 of 15, but none are answered with another question's numbers, and **no answer in any
+> run stated an unverified figure**. After that fix the reworded set is no longer a clean test. I also
+> widened the grader's list of refusal phrases after seeing two correct refusals fail it. The
+> remaining failures are omissions (no tool called, or a generic "here is what I can answer"), not
+> wrong answers. The language model is expected to do better on wording; that is unmeasured until
+> the live run, which asks before using your model quota.
 
 ### Store `S07` is merged into `S03`
 `S03` ("Indiranagar") and `S07` ("Indiranagar 100ft Rd") returned identical results on every
@@ -242,11 +327,14 @@ Evidence and the other findings are in [EXPLORATION.md](EXPLORATION.md).
 
 ### Data the mock does not reliably give
 These findings shape the crawler and checks (details and numbers in EXPLORATION.md):
+
 - Rate limit of about 12 requests/s; transient `500`s; silent `200` responses with no `total`
   (treated as invalid, never as "no results").
 - Pages 2–3 are permanently unavailable for five stores on 9 November. Those positions are
   recorded as **not measured**, never as zero.
 - One slow store (`S10`).
+
+---
 
 ## What I left out
 Some of this was the deadline, and some was a choice. I would do all of it with more time.
@@ -271,6 +359,8 @@ Some of this was the deadline, and some was a choice. I would do all of it with 
   the server, and the question limit lives in memory. That is fine on a laptop, not on the internet.
 - **Only the practice platform.** The real platform's limits, errors and data may differ from what I measured.
 
+---
+
 ## Running this every night for 40 stores × 150 keywords × 4 times a day
 **The size of it.** 40 stores × 150 keywords × 4 runs a day is 24,000 searches a day. Each search can need up to
 three pages, so that is up to about 72,000 page requests a day, or about 18,000 per run. The crawler today paces itself
@@ -280,6 +370,7 @@ is stricter than the mock, it is longer.
 
 **What breaks first.** The current setup is one script on one machine writing to one SQLite file. Two things
 fail as it grows:
+
 - **It is too slow.** One script, even with several threads, cannot finish four runs a day on time once the
   platform is slower or limits us harder.
 - **SQLite allows only one writer at a time.** The crawler saves after every request. With more workers
@@ -298,9 +389,12 @@ fail as it grows:
 5. **Run `check.py` automatically after every batch**, and send a Slack or email alert when data coverage
    drops. The checks already weight coverage by search volume and say which day and city cannot be trusted.
 
-**Already built that helps.** The crawler resumes after a stop, keeps every attempt, and records what was not
-measured instead of writing zero, so a failed worker leaves a clear gap rather than wrong numbers. None of the
-scaling above has been built or tested; it is a plan.
+> [!NOTE]
+> **Already built that helps.** The crawler resumes after a stop, keeps every attempt, and records what was not
+> measured instead of writing zero, so a failed worker leaves a clear gap rather than wrong numbers. None of the
+> scaling above has been built or tested; it is a plan.
+
+---
 
 ## Where I disagreed with the AI's code
 I used an AI assistant for this project. These are the places where I did not agree with what it produced or
@@ -322,11 +416,14 @@ proposed, and what I asked for instead.
 5. **Extra rows in the Part 1 CSV.** The AI's parser counted six products from a "More to Explore" block as
    search results for `paneer`. I asked for them to be removed.
 6. **Fresh browser captures for every crawl.** I questioned why Part 1 needs a newly saved capture each time. The
-   reason is that Zepto expires a session within minutes and the crawler stops rather than try to get around its
+   reason is that the crawler replays a browser session it cannot create itself. Zepto challenged it three times
+   (once 8–9 minutes after a capture, cause unknown), and the crawler stops rather than try to get around that
    bot protection. I accepted the reason, but it is still a limit: Part 1 cannot run unattended.
 
 **Where I agreed.** The AI recommended merging store `S07` into `S03` because their results were identical. I
 agreed, and set the rule: merge for all analytics and keep both in the raw data, flagged as a duplicate.
+
+---
 
 ## Note on the mock's source
 I read `quickshelf_mock.py` before exploring it. I did not decode its encoded settings, and
