@@ -30,7 +30,7 @@
    "grounding": true
   },
   "notes": [],
-  "answer": "Peakfuel's organic share of first-screen slots for all stores and keywords was 24.5% on 2026-11-14, down 0.7 points from 25.2% in the previous period (2026-11-13 to 2026-11-13).\nPaid (sponsored) share was 1.6%, down 0.5 points from 2.0%.",
+  "answer": "Peakfuel's organic share of first-screen slots for all stores and keywords was 24.5% on 2026-11-14, down 0.7 points from 25.2% in the previous period (2026-11-13).\nPaid (sponsored) share was 1.6%, down 0.5 points from 2.0%.",
   "tools": [
    "get_visibility"
   ]
@@ -84,7 +84,7 @@
    "grounding": true
   },
   "notes": [],
-  "answer": "Peakfuel's organic share of first-screen slots for all stores and keywords was 28.3% on 2026-11-05, up 1.0 points from 27.3% in the previous period (2026-11-04 to 2026-11-04).\nPaid (sponsored) share was 1.7%, up 0.4 points from 1.3%.",
+  "answer": "Peakfuel's organic share of first-screen slots for all stores and keywords was 28.3% on 2026-11-05, up 1.0 points from 27.3% in the previous period (2026-11-04).\nPaid (sponsored) share was 1.7%, up 0.4 points from 1.3%.",
   "tools": [
    "get_visibility"
   ]
@@ -120,7 +120,7 @@
    "grounding": true
   },
   "notes": [],
-  "answer": "Peakfuel's organic share of first-screen slots for energy bar in Bengaluru was 28.3% from 2026-11-08 to 2026-11-14, down 10.1 points from 38.4% in the previous period (2026-11-01 to 2026-11-07).\nPaid (sponsored) share was 0.6%, down 0.6 points from 1.2%.",
+  "answer": "Our paid (sponsored) share of first-screen slots for energy bar in Bengaluru from 2026-11-08 to 2026-11-14 was 0.6%, down 0.6 points from 1.2%.\nPeakfuel's organic share of first-screen slots for energy bar in Bengaluru was 28.3% from 2026-11-08 to 2026-11-14, down 10.1 points from 38.4% in the previous period (2026-11-01 to 2026-11-07).",
   "tools": [
    "get_visibility"
   ]
@@ -228,7 +228,7 @@
    "grounding": true
   },
   "notes": [],
-  "answer": "Peakfuel's organic share of first-screen slots for all stores and keywords was 26.2% from 2026-11-08 to 2026-11-14, down 1.6 points from 27.7% in the previous period (2026-11-01 to 2026-11-07).\nPaid (sponsored) share was 1.7%, down 0.3 points from 2.0%.",
+  "answer": "Our paid (sponsored) share of first-screen slots for all stores and keywords from 2026-11-08 to 2026-11-14 was 1.7%, down 0.3 points from 2.0%.\nPeakfuel's organic share of first-screen slots for all stores and keywords was 26.2% from 2026-11-08 to 2026-11-14, down 1.6 points from 27.7% in the previous period (2026-11-01 to 2026-11-07).",
   "tools": [
    "get_visibility"
   ]
@@ -246,7 +246,7 @@
    "grounding": true
   },
   "notes": [],
-  "answer": "Where we lost organic share (last 3 days against the 7 before them):\n- protein bar in Bengaluru: 29.8% to 18.8% (down 11.0 points), alongside this: Brawn sponsored slots on the first screen rose from 0.4 to 2.0 per store per day.\n- energy bar in Bengaluru: 38.4% to 19.4% (down 18.9 points), alongside this: Brawn sponsored slots on the first screen rose from 0.4 to 2.0 per store per day.\nThese are changes seen alongside the loss, not proof of cause.",
+  "answer": "Where we lost organic share (last 3 days against the 7 before them):\n- protein bar in Bengaluru: 29.8% to 18.8% (down 11.0 points), lower since 2026-11-11, alongside this: Brawn sponsored slots on the first screen rose from 0.4 to 2.0 per store per day.\n  Stores that fell most: Hebbal (down 15.5 points), Koramangala (down 13.1 points), HSR Layout (down 11.3 points).\n- energy bar in Bengaluru: 38.4% to 19.4% (down 18.9 points), lower since 2026-11-11, alongside this: Brawn sponsored slots on the first screen rose from 0.4 to 2.0 per store per day.\n  Stores that fell most: Whitefield (down 28.0 points), HSR Layout (down 26.2 points), Koramangala (down 23.8 points).\nThese are changes seen alongside the loss, not proof of cause.",
   "tools": [
    "get_top_movers"
   ]
@@ -264,7 +264,7 @@
    "grounding": true
   },
   "notes": [],
-  "answer": "Where we lost organic share (last 3 days against the 7 before them):\n- protein bar in Bengaluru: 29.8% to 18.8% (down 11.0 points), alongside this: Brawn sponsored slots on the first screen rose from 0.4 to 2.0 per store per day.\nThese are changes seen alongside the loss, not proof of cause.\nOrganic first-screen share for protein bar in Bengaluru from 2026-11-08 to 2026-11-14: Peakfuel 22.9%, Brawn 19.3%, Nutrova 17.0%.\nBrawn's sponsored share is 16.1%, up 10.7 points from 5.4% in the previous period.\nNutrova gained the most organic share, up 3.6 points to 17.0%.\nOurs: organic 22.9% (down 8.3 points), sponsored 0.3%.",
+  "answer": "Where we lost organic share (last 3 days against the 7 before them):\n- protein bar in Bengaluru: 29.8% to 18.8% (down 11.0 points), lower since 2026-11-11, alongside this: Brawn sponsored slots on the first screen rose from 0.4 to 2.0 per store per day.\n  Stores that fell most: Hebbal (down 15.5 points), Koramangala (down 13.1 points), HSR Layout (down 11.3 points).\nThese are changes seen alongside the loss, not proof of cause.\nOrganic first-screen share for protein bar in Bengaluru from 2026-11-08 to 2026-11-14: Peakfuel 22.9%, Brawn 19.3%, Nutrova 17.0%.\nBrawn's sponsored share is 16.1%, up 10.7 points from 5.4% in the previous period.\nNutrova gained the most organic share, up 3.6 points to 17.0%.\nOurs: organic 22.9% (down 8.3 points), sponsored 0.3%.",
   "tools": [
    "get_competitors",
    "get_top_movers"
@@ -283,7 +283,7 @@
    "grounding": true
   },
   "notes": [],
-  "answer": "Peakfuel's organic share of first-screen slots for all stores and keywords was 26.2% from 2026-11-08 to 2026-11-14, down 1.6 points from 27.7% in the previous period (2026-11-01 to 2026-11-07).\nPaid (sponsored) share was 1.7%, down 0.3 points from 2.0%.",
+  "answer": "Our paid (sponsored) share of first-screen slots for all stores and keywords from 2026-11-08 to 2026-11-14 was 1.7%, down 0.3 points from 2.0%.\nPeakfuel's organic share of first-screen slots for all stores and keywords was 26.2% from 2026-11-08 to 2026-11-14, down 1.6 points from 27.7% in the previous period (2026-11-01 to 2026-11-07).",
   "tools": [
    "get_visibility"
   ]
@@ -355,7 +355,7 @@
    "grounding": true
   },
   "notes": [],
-  "answer": "Where we lost organic share (last 3 days against the 7 before them):\n- protein bar in Bengaluru: 29.8% to 18.8% (down 11.0 points), alongside this: Brawn sponsored slots on the first screen rose from 0.4 to 2.0 per store per day.\n  Stock: 2 of our listings have been out of stock for up to 4 days in Jayanagar, Whitefield; share fell 8.3 pts there against 12.4 pts in the other stores, so stock does not explain this loss.\nThese are changes seen alongside the loss, not proof of cause.\nOut of stock as of 2026-11-14:\n- Peakfuel Chocolate Protein Bar Small (P001) in Jayanagar: 4 days since 2026-11-11 (act now).\n- Peakfuel Chocolate Protein Bar Small (P001) in Whitefield: 4 days since 2026-11-11 (act now).\n- Peakfuel Honey Energy Bar Small (P021) in Hadapsar: 2 days since 2026-11-13 (watch).\n- Peakfuel Chocolate Muesli Large (P103) in Whitefield: 2 days since 2026-11-13 (watch).",
+  "answer": "Where we lost organic share (last 3 days against the 7 before them):\n- protein bar in Bengaluru: 29.8% to 18.8% (down 11.0 points), lower since 2026-11-11, alongside this: Brawn sponsored slots on the first screen rose from 0.4 to 2.0 per store per day.\n  Stores that fell most: Hebbal (down 15.5 points), Koramangala (down 13.1 points), HSR Layout (down 11.3 points).\n  Stock: 2 of our listings have been out of stock for up to 4 days in Jayanagar, Whitefield; share fell 8.3 pts there against 12.4 pts in the other stores, so stock does not explain this loss.\nThese are changes seen alongside the loss, not proof of cause.\nOut of stock as of 2026-11-14:\n- Peakfuel Chocolate Protein Bar Small (P001) in Jayanagar: 4 days since 2026-11-11 (act now).\n- Peakfuel Chocolate Protein Bar Small (P001) in Whitefield: 4 days since 2026-11-11 (act now).\n- Peakfuel Honey Energy Bar Small (P021) in Hadapsar: 2 days since 2026-11-13 (watch).\n- Peakfuel Chocolate Muesli Large (P103) in Whitefield: 2 days since 2026-11-13 (watch).",
   "tools": [
    "get_stock_alerts",
    "get_top_movers"

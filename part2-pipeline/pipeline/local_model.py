@@ -5,7 +5,8 @@ same tools the language model would, and writes the answer from templates that u
 the tools returned. So the page, the grounding check and the "How we know" trace behave exactly as
 they do with a real model, and the whole system works and tests without a key or a network.
 
-What it can do:   visibility, competitors, biggest losses and why, stock, data quality, simple follow-ups
+What it can do:   visibility and its trend, competitors, biggest losses, why and since when, stores or keywords
+                  ranked, city against city, stock, data quality, one date, simple follow-ups
 What it cannot:   open-ended or unusual phrasing, comparisons across arbitrary periods, anything
                   needing judgement. It says so instead of guessing.
 """
@@ -29,6 +30,13 @@ COMPETE = re.compile(r"\bwho\b|\bwhich brand\b|\bcompetitor|\bbrawn\b|\bnutrova\
 OURS = re.compile(r"\b(our|we|us|peakfuel)\b.*\b(ads?|sponsored|paid)\b|\b(ads?|sponsored|paid)\b.*\b(we|our|peakfuel)\b|\bwe hold\b|\bour (own )?ad", re.I)
 FOLLOW_UP = re.compile(r"^\s*(and|what about|how about|also)\b", re.I)
 GROUP = re.compile(r"\bwhich (keywords?|cities|stores?)\b|\bby (keyword|city|store)\b", re.I)
+TREND = re.compile(r"\b(go(ing|ne)? |is it |trending )?up or down\b|\btrend(ing)?\b|\bgetting (better|worse)\b", re.I)
+SINCE = re.compile(r"\bsince when\b|\bwhen did\b|\bhow long\b|\bstart(ed)?\b", re.I)
+HAPPENED = re.compile(r"\bwhat happened\b|\banything (happen|unusual|odd)\b", re.I)
+RANKED = re.compile(r"\b(worst|weakest|lowest|best|strongest|highest|rank(ed|ing)?)\b", re.I)
+CAUSE_PARTS = (re.compile(r"\bcompetitors?\b|\bcompetition\b", re.I), re.compile(r"\bads?\b|\badvertis|\bsponsor", re.I),
+               re.compile(r"\bstock\b|\binventory\b|\bavailab", re.I))
+CAUSE_ASKED = re.compile(r"\bbecause\b|\breason\b|\bwhy\b|\bdue to\b|\bor\b|\bexplain", re.I)
 MONTHS = {"nov": 11, "november": 11, "dec": 12, "december": 12, "oct": 10, "october": 10}
 DATE = re.compile(r"\b(\d{1,2})(?:st|nd|rd|th)?\s+(nov(?:ember)?|dec(?:ember)?|oct(?:ober)?)\b|\b(nov(?:ember)?|dec(?:ember)?|oct(?:ober)?)\s+(\d{1,2})(?:st|nd|rd|th)?\b", re.I)
 
@@ -97,6 +105,16 @@ class LocalModel:
         return out
 
     # ------------------------------------------------------------------ plan
+    @staticmethod
+    def is_cause_question(q):
+        """"Is it a competitor, our ads, or stock?": at least two of the three suspects, asked as a cause."""
+        return sum(bool(part.search(q)) for part in CAUSE_PARTS) >= 2 and bool(CAUSE_ASKED.search(q))
+
+    def cities_in(self, text):
+        q = text.lower()
+        return [c for c in self.m.cities
+                if re.search(rf"\b({re.escape(c.lower())}{'|bangalore' if c == 'Bengaluru' else ''})\b", q)]
+
     def _plan(self, question, previous):
         q = question.strip()
         if REFUSE.search(q):
@@ -111,6 +129,11 @@ class LocalModel:
         dates = {"start_day": ent["date"], "end_day": ent["date"]} if "date" in ent else {"period": period}
         if re.search(r"\bhow (many|much)\b", q, re.I) and not re.search(r"\bslots?\b|\bshare\b|\bpercent", q, re.I):
             return self._unclear()        # a count or amount we have no tool for: never answer with a different question's numbers
+        if self.is_cause_question(q):
+            return [("get_top_movers", {})]
+        if "date" in ent and HAPPENED.search(q):
+            where = {"city": ent["city"]} if "city" in ent else {}
+            return [("get_visibility", {**dates, **scope}), ("get_data_quality", {**dates, **where})]
         if "date" in ent and QUALITY.search(q):
             return [("get_data_quality", {**dates, **({"city": ent["city"]} if "city" in ent else {})})]
         if FRESH.search(q):
@@ -121,9 +144,19 @@ class LocalModel:
             return [("get_top_movers", {}), ("get_stock_alerts", {})] if re.search(r"\breason|\bwhy\b|\bexplain|\bfell\b|\bdrop", q, re.I) else [("get_stock_alerts", {})]
         if QUALITY.search(q):
             return [("get_data_quality", {})]
-        if GROUP.search(q) and MOVERS.search(q):
+        if len(self.cities_in(q)) >= 2 or re.search(r"\bwhich city\b|\bcompare (the )?cities\b", q, re.I):
+            return [("get_visibility", {**dates, **{k: v for k, v in scope.items() if k == "keyword"}, "group_by": "city"})]
+        if GROUP.search(q) and RANKED.search(q):
+            word = GROUP.search(q).group(0).lower()
+            group = "store" if "store" in word else "city" if "cit" in word else "keyword"
+            return [("get_visibility", {**dates, **{k: v for k, v in scope.items() if k != group and not (group == "city" and k == "store")}, "group_by": group})]
+        if TREND.search(q) and not COMPETE.search(q):         # "is it going up or down" is a trend, not a list of losses
+            return [("get_visibility", {**dates, **scope})]
+        if GROUP.search(q) and MOVERS.search(q) and ("city" in scope or "keyword" in scope):
             group = "keyword" if "keyword" not in scope else "city"
             return [("get_visibility", {**dates, **{k: v for k, v in scope.items() if k != group}, "group_by": group})]
+        if HAPPENED.search(q):
+            return [("get_top_movers", {})]
         if OURS.search(q):
             return [("get_visibility", {**dates, **scope})]
         if COMPETE.search(q) and not MOVERS.search(q):
@@ -193,23 +226,48 @@ class LocalModel:
         line = f"{d['brand']}'s organic share of first-screen slots for {where} was {o['share_pct']}% {when}"
         if o["change_points"] is not None:
             prev = d["previous_period"]
-            line += f", {self._move(o['change_points'])} from {o['previous_share_pct']}% in the previous period ({prev['start']} to {prev['end']})"
+            dates = prev["start"] if prev["days"] == 1 else f"{prev['start']} to {prev['end']}"
+            line += f", {self._move(o['change_points'])} from {o['previous_share_pct']}% in the previous period ({dates})"
         line += "."
         out = [line]
+        trend = d.get("trend")
+        if trend and TREND.search(question) and trend["organic"]["change_points"] is not None:
+            t = trend["organic"]
+            text = (f"Trend: the last {trend['recent']['days']} days averaged {t['recent_pct']}%, "
+                    f"{self._move(t['change_points'])} from {t['baseline_pct']}% in the {trend['baseline']['days']} days before")
+            out.append(text + self._since_text(t) + ".")
         if o["days_not_trusted"]:
             out.append("Not measured on: " + ", ".join(o["days_not_trusted"]) + ".")
         if p["share_pct"] is not None:
             paid = f"Paid (sponsored) share was {p['share_pct']}%"
             if p["change_points"] is not None:
                 paid += f", {self._move(p['change_points'])} from {p['previous_share_pct']}%"
-            out.append(paid + ".")
-        for g in d.get("groups", [])[:3]:
+            if OURS.search(question):                       # asked about our ads: answer that first
+                ours = f"Our paid (sponsored) share of first-screen slots for {where} {when} was {p['share_pct']}%"
+                if p["change_points"] is not None:
+                    ours += f", {self._move(p['change_points'])} from {p['previous_share_pct']}%"
+                out.insert(0, ours + "." + (" We held no sponsored first-screen slots then." if p["share_pct"] == 0 else ""))
+            else:
+                out.append(paid + ".")
+        groups = [g for g in d.get("groups", []) if g["organic"]["share_pct"] is not None]
+        ranked = RANKED.search(question)
+        if ranked:
+            best = ranked.group(1).lower() in ("best", "strongest", "highest")
+            groups.sort(key=lambda g: g["organic"]["share_pct"], reverse=best)
+            out.append(f"{'Highest' if best else 'Lowest'} organic share first:")
+        for g in groups[:5 if ranked else 3]:
             label = next(v for k, v in g.items() if k not in ("organic", "paid"))
             go = g["organic"]
             if go["share_pct"] is not None:
                 change = f" ({self._move(go['change_points'])})" if go["change_points"] is not None else ""
                 out.append(f"- {label}: organic share {go['share_pct']}%{change}")
         return "\n".join(out)
+
+    @staticmethod
+    def _since_text(block):
+        if not block.get("since"):
+            return ""
+        return f", {block['since_direction']} since {block['since']}" + (" or earlier" if "since_note" in block else "")
 
     def _say_get_competitors(self, d, question, _):
         brands = d["brands"]
@@ -230,8 +288,30 @@ class LocalModel:
         ours = next((b for b in brands if b["brand"] == self.m.brand), None)
         if ours:
             out.append(f"Ours: organic {ours['organic']['share_pct']}% ({self._move(ours['organic']['change_points'])}), sponsored {ours['paid']['share_pct']}%.")
+        if SINCE.search(question):
+            started = [f"{b['brand']} {'sponsored' if kind == 'paid' else 'organic'} share{self._since_text(b[kind])}"
+                       for b in brands for kind in ("paid", "organic")
+                       if b[kind].get("since") and (b["brand"] == self.m.brand or b[kind]["since_direction"] == "higher")]
+            out.append("Start of changes still running (our share, and brands gaining): " + "; ".join(started) + "." if started
+                       else "The data shows no clear start date for our change or any brand's gain here.")
         if re.search(r"\bspend|\bbudget\b", question, re.I):
             out.append("Ad spend itself is not in the data; sponsored share only shows how many sponsored slots a brand held.")
+        return "\n".join(out)
+
+    def _say_causes(self, losses):
+        """Competitor, our ads and stock, each answered for each loss, including "no sign of it"."""
+        out = []
+        for x in losses[:2]:
+            found = {c["kind"]: c for c in x["drivers"]}
+            out.append(f"{x['keyword']} in {x['city']} ({self._move(x['change_points'])}{self._since_text(x)}):")
+            rivals = [found[k] for k in ("competitor_ads", "competitor_organic") if k in found]
+            out.append("- Competitor: " + ("; ".join(c["evidence"] + self._since_text(c) for c in rivals) if rivals
+                                           else "no competitor gain large enough to count") + ".")
+            out.append("- Our ads: " + (found["our_ads"]["evidence"] if "our_ads" in found
+                                        else "no fall in our sponsored slots large enough to count") + ".")
+            out.append("- Stock: " + (found["stock"]["evidence"] if "stock" in found
+                                      else "none of our listings for this keyword is flagged as out of stock for days") + ".")
+        out.append("These are changes seen alongside the loss, not proof of cause.")
         return "\n".join(out)
 
     def _say_get_top_movers(self, d, question, ent):
@@ -239,14 +319,19 @@ class LocalModel:
         if not losses:
             word = " for that keyword and city" if ent.get("keyword") or ent.get("city") else ""
             return f"No keyword and city{word} has moved beyond normal day-to-day variation over the last {len(d['windows']['recent'])} days."
+        if self.is_cause_question(question):
+            return self._say_causes(losses)
         out = [f"Where we lost organic share (last {len(d['windows']['recent'])} days against the 7 before them):"]
         for x in losses[:3]:
             line = (f"- {x['keyword']} in {x['city']}: {x['organic_before_pct']}% to {x['organic_after_pct']}% "
-                    f"({self._move(x['change_points'])})")
+                    f"({self._move(x['change_points'])}){self._since_text(x)}")
             main = next((c for c in x["drivers"] if c["kind"] == x["primary_driver"]), None)
             if main:
                 line += f", alongside this: {main['evidence']}"
             out.append(line + ".")
+            worst = [s for s in x["stores"] if s["change_points"] < 0][:3]
+            if worst:
+                out.append("  Stores that fell most: " + ", ".join(f"{s['store']} ({self._move(s['change_points'])})" for s in worst) + ".")
             stock = next((c for c in x["drivers"] if c["kind"] == "stock"), None)
             if stock and re.search(r"\bstock\b", question, re.I):
                 out.append(f"  Stock: {stock['evidence']}.")

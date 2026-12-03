@@ -31,6 +31,16 @@ def _points(after, before):
     return None if after is None or before is None else round((after - before) * 100, 1)
 
 
+def _since(found):
+    """The start date of a change, in the words a tool result should carry."""
+    if not found:
+        return {"since": None}
+    out = {"since": found["day"], "since_direction": found["direction"]}
+    if not found["exact"]:
+        out["since_note"] = "days just before were not measured, so it may have started earlier"
+    return out
+
+
 class Tools:
     def __init__(self, metrics: Metrics):
         self.m = metrics
@@ -118,6 +128,8 @@ class Tools:
 
         result = {"brand": self.m.brand, "scope": scope, "period": self._span(days),
                   "previous_period": self._span(before) if before else None, **block()}
+        if days[-1] == self.m.latest_day:
+            result["trend"] = self._trend(scope)
         if group_by:
             options = {"city": self.cities, "keyword": self.keywords, "store": self.store_ids}[group_by]
             if scope[group_by]:
@@ -135,6 +147,19 @@ class Tools:
             result["groups"] = groups
         return result
 
+    def _trend(self, scope):
+        """The same up-or-down comparison the page makes (last 3 days against the 7 before), for this scope."""
+        recent, baseline = self.m.window_days()
+        out = {"recent": self._span(recent), "baseline": self._span(baseline)} if recent and baseline else None
+        if out is None:
+            return None
+        for kind in ("organic", "paid"):
+            series = self.m.series(kind, scope["city"], keyword=scope["keyword"], store=scope.get("store"))
+            after, before, delta = self.m.change(series)
+            out[kind] = {"recent_pct": _pct(after), "baseline_pct": _pct(before), "change_points": _pct(delta),
+                         **_since(self.m.since(series))}
+        return out
+
     def get_competitors(self, period=None, start_day=None, end_day=None, city=None, keyword=None):
         scope = self._scope(city, keyword)
         days = self.resolve(period, start_day, end_day)
@@ -147,6 +172,9 @@ class Tools:
                 then = (self.m.period(kind, before, brand=brand, city=scope["city"], keyword=scope["keyword"])["value"]
                         if before else None)
                 row[kind] = {"share_pct": _pct(now), "previous_share_pct": _pct(then), "change_points": _points(now, then)}
+                if days[-1] == self.m.latest_day:
+                    series = self.m.series(kind, scope["city"], keyword=scope["keyword"], brand=brand)
+                    row[kind].update(_since(self.m.since(series)))
             rows.append(row)
         rows.sort(key=lambda r: -(r["organic"]["share_pct"] or 0) - (r["paid"]["share_pct"] or 0))
         return {"scope": scope, "period": self._span(days), "previous_period": self._span(before) if before else None,
@@ -160,12 +188,14 @@ class Tools:
         def row(r):
             return {"keyword": r["keyword"], "city": r["city"], "monthly_searches": r["volume"],
                     "organic_before_pct": _pct(r["before"]), "organic_after_pct": _pct(r["after"]),
-                    "change_points": _pct(r["delta"]), "cost_to_overall_share_points": _pct(r["contribution"], 2)}
+                    "change_points": _pct(r["delta"]), "cost_to_overall_share_points": _pct(r["contribution"], 2),
+                    **_since(r["since"])}
         losers = []
         for r in page["losers"]:
             entry = row(r)
             entry["primary_driver"] = r["primary"]
-            entry["drivers"] = [{"kind": c["kind"], "evidence": c["evidence"], "material": c.get("material", True)} for c in r["causes"]]
+            entry["drivers"] = [{"kind": c["kind"], "evidence": c["evidence"], "material": c.get("material", True),
+                                 **(_since(c["since"]) if "since" in c else {})} for c in r["causes"]]
             entry["stores"] = [{"store": s["store"], "change_points": _pct(s["delta"])} for s in r["stores"]]
             losers.append(entry)
         return {"windows": {"recent": recent, "baseline": baseline,
@@ -224,10 +254,10 @@ class Tools:
         return [
             tool("list_options", "Dates covered, cities, stores, keywords with monthly searches, brands, and metric definitions. Call this to check names or dates."),
             tool("get_visibility", "Our share of first-screen slots (positions 1-8), organic and paid separately, for a period, with the previous equal-length period and the change in points. "
-                 "Optionally narrow to a city, keyword or store, or break down with group_by.",
+                 "Optionally narrow to a city, keyword or store, or break down with group_by. When the period ends on the latest day, `trend` gives the page's own up-or-down comparison and, for a real change, the `since` date.",
                  {"period": period, **dates, "city": city, "keyword": keyword,
                   "store": {"type": "string", "enum": self.store_ids}, "group_by": {"type": "string", "enum": ["city", "keyword", "store"]}}),
-            tool("get_competitors", "Every brand's organic and paid first-screen share for a period, with the previous period and change in points.",
+            tool("get_competitors", "Every brand's organic and paid first-screen share for a period, with the previous period and change in points. `since` is the day a real, still-continuing change began, or null.",
                  {"period": period, **dates, "city": city, "keyword": keyword}),
             tool("get_top_movers", "The keyword and city combinations where our organic share moved most beyond normal variation, with what changed alongside (competitor ads, competitor organic gains, our ads, our stock) and per-store changes."),
             tool("get_stock_alerts", "Our products that have been out of stock on every listing for consecutive days up to the latest day."),

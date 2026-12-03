@@ -34,6 +34,29 @@ def rows(db):
         con.close()
 
 
+def settled_rows(db, timeout=20.0):
+    """Rows after a kill, read once the killed crawler has really gone.
+
+    In a Windows virtual environment `python.exe` is a launcher with the real interpreter as its child, so
+    waiting on the process can return while the child is still shutting down. Reading then can fail
+    ("disk I/O error") or see rows still being written. Wait until two reads in a row succeed and agree.
+    """
+    deadline, previous = time.time() + timeout, None
+    while True:
+        try:
+            current = rows(db)
+        except sqlite3.OperationalError:
+            if time.time() > deadline:
+                raise
+            current = None
+        if current is not None and current == previous:
+            return current
+        if current is not None and time.time() > deadline:
+            raise AssertionError("the killed crawler was still writing after the timeout")
+        previous = current
+        time.sleep(0.5)
+
+
 class KillResumeTest(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
@@ -83,7 +106,7 @@ class KillResumeTest(unittest.TestCase):
                 time.sleep(0.1)
             proc.kill()  # no chance to clean up
             proc.wait()
-            partial = rows(killed)
+            partial = settled_rows(killed)
             self.assertGreaterEqual(len(partial), 6, "crawler saved nothing before the kill")
             self.assertLess(len(partial), len(expected), "crawler finished before it was killed")
 

@@ -1,0 +1,125 @@
+"""When a change started, and the question shapes that were answered badly before.
+
+    python -m unittest tests.test_since
+"""
+import tempfile
+import unittest
+from pathlib import Path
+
+from pipeline.ask import Asker
+from pipeline.ask_tools import Tools
+from pipeline.local_model import LocalModel
+from pipeline.metrics import Metrics
+from tests.test_metrics import ALL_DAYS, Spec, build_world
+
+START = ALL_DAYS[-4]
+
+
+def push(store, keyword, day):
+    """Rival Brawn takes both ads on "big" in Bengaluru from START, and we lose our organic slots there."""
+    hit = day >= START and keyword == "big" and store != "S08"
+    return Spec(organic=0, sponsor="Brawn") if hit else Spec()
+
+
+class World(unittest.TestCase):
+    def world(self, spec=push, missing=lambda store, day: False):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        return Metrics(build_world(Path(tmp.name) / "q.db", spec, missing))
+
+    def ours(self, metrics, **kw):
+        return metrics.since(metrics.series("organic", "Blr", keyword="big", **kw))
+
+
+class SinceTest(World):
+    def test_the_start_of_a_loss_and_of_the_competitor_push(self):
+        m = self.world()
+        self.assertEqual(self.ours(m), {"day": START, "exact": True, "direction": "lower"})
+        self.assertEqual(m.since(m.series("paid", "Blr", keyword="big", brand="Brawn")),
+                         {"day": START, "exact": True, "direction": "higher"})
+
+    def test_no_change_has_no_start_date(self):
+        m = self.world(lambda s, k, d: Spec())
+        self.assertIsNone(self.ours(m))
+
+    def test_a_loss_that_has_already_recovered_has_no_start_date(self):
+        m = self.world(lambda s, k, d: Spec() if d == ALL_DAYS[-1] else push(s, k, d))
+        self.assertIsNone(self.ours(m))
+
+    def test_an_unmeasured_day_just_before_makes_the_date_inexact(self):
+        m = self.world(missing=lambda s, d: d == ALL_DAYS[-5] and s != "S08")
+        self.assertEqual(self.ours(m), {"day": START, "exact": False, "direction": "lower"})
+
+    def test_an_unmeasured_day_inside_the_run_does_not_end_it(self):
+        m = self.world(missing=lambda s, d: d == ALL_DAYS[-2] and s != "S08")
+        self.assertEqual(self.ours(m), {"day": START, "exact": True, "direction": "lower"})
+
+    def test_the_page_and_the_tools_carry_the_date(self):
+        m = self.world()
+        loser = m.page()["losers"][0]
+        self.assertEqual(loser["since"]["day"], START)
+        self.assertIn("lower since", m.page()["headline"])
+        tools = Tools(m)
+        self.assertEqual(tools.get_top_movers()["losses"][0]["since"], START)
+        brawn = next(b for b in tools.get_competitors(period="this_week", city="Blr", keyword="big")["brands"] if b["brand"] == "Brawn")
+        self.assertEqual((brawn["paid"]["since"], brawn["paid"]["since_direction"]), (START, "higher"))
+        self.assertEqual(tools.get_visibility(period="yesterday", city="Blr", keyword="big")["trend"]["organic"]["since"], START)
+
+    def test_a_period_that_does_not_end_on_the_latest_day_carries_no_current_trend(self):
+        tools = Tools(self.world())
+        self.assertNotIn("trend", tools.get_visibility(period="last_week"))
+        brands = tools.get_competitors(period="last_week")["brands"]
+        self.assertNotIn("since", brands[0]["organic"])
+
+
+class FallbackQuestionsTest(World):
+    def ask(self, question, history=()):
+        m = self.world()
+        answer = Asker(m, LocalModel(m)).ask(question, history)
+        self.assertEqual(answer.grounding["unverified"], [], question)
+        return answer, [(t["name"], t["input"]) for t in answer.tool_trace]
+
+    def test_up_or_down_is_a_visibility_question_with_the_pages_trend(self):
+        answer, calls = self.ask("How visible were we yesterday, and is it going up or down?",
+                                 history=[("How did we do on big this week?", "...")])
+        self.assertEqual(calls, [("get_visibility", {"period": "yesterday"})])      # no keyword borrowed from history
+        self.assertIn("Trend:", answer.text)
+
+    def test_competitor_ads_or_stock_answers_all_three(self):
+        answer, calls = self.ask("Is that because of a competitor, our ads, or stock?")
+        self.assertEqual([n for n, _ in calls], ["get_top_movers"])
+        for heading in ("- Competitor: Brawn", "- Our ads:", "- Stock:"):
+            self.assertIn(heading, answer.text)
+
+    def test_two_cities_are_both_reported(self):
+        answer, calls = self.ask("How is Pune doing compared to Blr?")
+        self.assertEqual(calls, [("get_visibility", {"period": "this_week", "group_by": "city"})])
+        self.assertIn("- Blr:", answer.text)
+        self.assertIn("- Pune:", answer.text)
+
+    def test_worst_stores_are_ranked_by_share(self):
+        answer, calls = self.ask("Which stores are worst for big?")
+        self.assertEqual(calls, [("get_visibility", {"period": "this_week", "keyword": "big", "group_by": "store"})])
+        self.assertLess(answer.text.index("- One:"), answer.text.index("- Eight:"))
+
+    def test_what_happened_on_a_date_gives_numbers_and_trust(self):
+        _, calls = self.ask("What happened in Blr on 9 November?")
+        self.assertEqual([n for n, _ in calls], ["get_visibility", "get_data_quality"])
+
+    def test_who_took_our_slots_and_since_when(self):
+        answer, _ = self.ask("Who took our slots on big in Blr, and since when?")
+        self.assertIn(f"Brawn sponsored share, higher since {START}", answer.text)
+
+    def test_our_ads_are_answered_first(self):
+        answer, _ = self.ask("Are our ads still running?")
+        self.assertTrue(answer.text.startswith("Our paid (sponsored) share"))
+        self.assertIn("no sponsored first-screen slots", answer.text)
+
+    def test_where_we_lost_ground_names_the_date_and_the_stores(self):
+        answer, _ = self.ask("Where did we lose ground?")
+        self.assertIn(f"lower since {START}", answer.text)
+        self.assertIn("Stores that fell most:", answer.text)
+
+
+if __name__ == "__main__":
+    unittest.main()

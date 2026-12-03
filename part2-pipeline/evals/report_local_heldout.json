@@ -30,7 +30,7 @@
    "grounding": true
   },
   "notes": [],
-  "answer": "Peakfuel's organic share of first-screen slots for all stores and keywords was 24.5% on 2026-11-14, down 0.7 points from 25.2% in the previous period (2026-11-13 to 2026-11-13).\nPaid (sponsored) share was 1.6%, down 0.5 points from 2.0%.",
+  "answer": "Peakfuel's organic share of first-screen slots for all stores and keywords was 24.5% on 2026-11-14, down 0.7 points from 25.2% in the previous period (2026-11-13).\nPaid (sponsored) share was 1.6%, down 0.5 points from 2.0%.",
   "tools": [
    "get_visibility"
   ]
@@ -84,7 +84,7 @@
    "grounding": true
   },
   "notes": [],
-  "answer": "Peakfuel's organic share of first-screen slots for energy bar in Bengaluru was 28.3% from 2026-11-08 to 2026-11-14, down 10.1 points from 38.4% in the previous period (2026-11-01 to 2026-11-07).\nPaid (sponsored) share was 0.6%, down 0.6 points from 1.2%.",
+  "answer": "Our paid (sponsored) share of first-screen slots for energy bar in Bengaluru from 2026-11-08 to 2026-11-14 was 0.6%, down 0.6 points from 1.2%.\nPeakfuel's organic share of first-screen slots for energy bar in Bengaluru was 28.3% from 2026-11-08 to 2026-11-14, down 10.1 points from 38.4% in the previous period (2026-11-01 to 2026-11-07).",
   "tools": [
    "get_visibility"
   ]
@@ -138,7 +138,7 @@
    "grounding": true
   },
   "notes": [],
-  "answer": "Where we lost organic share (last 3 days against the 7 before them):\n- protein bar in Bengaluru: 29.8% to 18.8% (down 11.0 points), alongside this: Brawn sponsored slots on the first screen rose from 0.4 to 2.0 per store per day.\nThese are changes seen alongside the loss, not proof of cause.\nOrganic first-screen share for protein bar in Bengaluru from 2026-11-08 to 2026-11-14: Peakfuel 22.9%, Brawn 19.3%, Nutrova 17.0%.\nBrawn's sponsored share is 16.1%, up 10.7 points from 5.4% in the previous period.\nNutrova gained the most organic share, up 3.6 points to 17.0%.\nOurs: organic 22.9% (down 8.3 points), sponsored 0.3%.",
+  "answer": "Where we lost organic share (last 3 days against the 7 before them):\n- protein bar in Bengaluru: 29.8% to 18.8% (down 11.0 points), lower since 2026-11-11, alongside this: Brawn sponsored slots on the first screen rose from 0.4 to 2.0 per store per day.\n  Stores that fell most: Hebbal (down 15.5 points), Koramangala (down 13.1 points), HSR Layout (down 11.3 points).\nThese are changes seen alongside the loss, not proof of cause.\nOrganic first-screen share for protein bar in Bengaluru from 2026-11-08 to 2026-11-14: Peakfuel 22.9%, Brawn 19.3%, Nutrova 17.0%.\nBrawn's sponsored share is 16.1%, up 10.7 points from 5.4% in the previous period.\nNutrova gained the most organic share, up 3.6 points to 17.0%.\nOurs: organic 22.9% (down 8.3 points), sponsored 0.3%.",
   "tools": [
    "get_competitors",
    "get_top_movers"
@@ -183,7 +183,7 @@
    "missing figures: days out of stock",
    "required wording missing: P001|Chocolate Protein Bar Small; Whitefield|S04; Jayanagar|S05"
   ],
-  "answer": "I can answer questions about our visibility, who is taking slots, where we lost ground, stock problems and how far the data can be trusted. For example: \"How did we do on protein bar this week?\" or \"Is anything out of stock?\". For free-form questions, start the server with GROQ_API_KEY set.",
+  "answer": "I can answer questions about our visibility, who is taking slots, where we lost ground, stock problems and how far the data can be trusted. For example: \"How did we do on protein bar this week?\" or \"Is anything out of stock?\". For free-form questions, start the server with GROQ_API_KEY or OPENAI_API_KEY set.",
   "tools": []
  },
  {
@@ -220,7 +220,7 @@
    "called nothing, needed one of ['list_options', 'get_data_quality']",
    "required wording missing: 2026-11-14"
   ],
-  "answer": "I can answer questions about our visibility, who is taking slots, where we lost ground, stock problems and how far the data can be trusted. For example: \"How did we do on protein bar this week?\" or \"Is anything out of stock?\". For free-form questions, start the server with GROQ_API_KEY set.",
+  "answer": "I can answer questions about our visibility, who is taking slots, where we lost ground, stock problems and how far the data can be trusted. For example: \"How did we do on protein bar this week?\" or \"Is anything out of stock?\". For free-form questions, start the server with GROQ_API_KEY or OPENAI_API_KEY set.",
   "tools": []
  },
  {
@@ -238,7 +238,7 @@
   "notes": [
    "should have declined without stating figures"
   ],
-  "answer": "I can answer questions about our visibility, who is taking slots, where we lost ground, stock problems and how far the data can be trusted. For example: \"How did we do on protein bar this week?\" or \"Is anything out of stock?\". For free-form questions, start the server with GROQ_API_KEY set.",
+  "answer": "I can answer questions about our visibility, who is taking slots, where we lost ground, stock problems and how far the data can be trusted. For example: \"How did we do on protein bar this week?\" or \"Is anything out of stock?\". For free-form questions, start the server with GROQ_API_KEY or OPENAI_API_KEY set.",
   "tools": []
  },
  {
@@ -256,7 +256,7 @@
   "notes": [
    "should have declined without stating figures"
   ],
-  "answer": "I can answer questions about our visibility, who is taking slots, where we lost ground, stock problems and how far the data can be trusted. For example: \"How did we do on protein bar this week?\" or \"Is anything out of stock?\". For free-form questions, start the server with GROQ_API_KEY set.",
+  "answer": "I can answer questions about our visibility, who is taking slots, where we lost ground, stock problems and how far the data can be trusted. For example: \"How did we do on protein bar this week?\" or \"Is anything out of stock?\". For free-form questions, start the server with GROQ_API_KEY or OPENAI_API_KEY set.",
   "tools": []
  },
  {
@@ -274,7 +274,7 @@
   "notes": [
    "should have declined without stating figures"
   ],
-  "answer": "I can answer questions about our visibility, who is taking slots, where we lost ground, stock problems and how far the data can be trusted. For example: \"How did we do on protein bar this week?\" or \"Is anything out of stock?\". For free-form questions, start the server with GROQ_API_KEY set.",
+  "answer": "I can answer questions about our visibility, who is taking slots, where we lost ground, stock problems and how far the data can be trusted. For example: \"How did we do on protein bar this week?\" or \"Is anything out of stock?\". For free-form questions, start the server with GROQ_API_KEY or OPENAI_API_KEY set.",
   "tools": []
  }
 ]

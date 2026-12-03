@@ -12,6 +12,9 @@ Definitions
   recent / baseline the last 3 days, and 7 days before them, leaving out the one day between
                     so a change that starts there does not blur the baseline
   going up or down  recent average minus baseline average, in points of share
+  since             the first day of the unbroken run, ending on the latest day, in which the daily value
+                    is past halfway from the baseline average to the recent average. Days that were not
+                    measured do not end the run; if they sit just before it, the date is marked not exact
 """
 import json
 import sqlite3
@@ -168,6 +171,26 @@ class Metrics:
         var = lambda v: sum((x - _mean(v)) ** 2 for x in v) / (len(v) - 1)
         return (var(r) / len(r) + var(b) / len(b)) ** 0.5
 
+    def since(self, series):
+        """When a real change started: {"day", "exact", "direction"}, or None if there is no change beyond noise
+        or the latest measured day is no longer on the new side."""
+        after, before, delta = self.change(series)
+        se = self.noise(series)
+        if delta is None or not delta or se is None or abs(delta) <= 2 * se:
+            return None
+        halfway, sign = (after + before) / 2, 1 if delta > 0 else -1
+        start, unknown_before = None, False
+        for point in reversed(series):
+            if point["value"] is None:
+                unknown_before = start is not None
+            elif (point["value"] - halfway) * sign > 0:
+                start, unknown_before = point["day"], False
+            else:
+                break
+        else:
+            unknown_before = True          # the run reaches the first day of data: it may be older
+        return None if start is None else {"day": start, "exact": not unknown_before, "direction": "higher" if sign > 0 else "lower"}
+
     # ------------------------------------------------------------- movers
     def mover_rows(self):
         """Per (city, keyword): organic share before/after and its cost to the overall share."""
@@ -183,7 +206,7 @@ class Metrics:
                 se = self.noise(s)
                 rows.append({"city": city, "keyword": keyword, "volume": self.volume[keyword],
                              "before": before, "after": after, "delta": delta, "contribution": delta * weight,
-                             "noise": se, "significant": se is not None and abs(delta) > 2 * se})
+                             "noise": se, "significant": se is not None and abs(delta) > 2 * se, "since": self.since(s)})
         return sorted(rows, key=lambda r: r["contribution"])
 
     def store_deltas(self, city, keyword):
@@ -215,25 +238,26 @@ class Metrics:
         """
         recent, baseline = self.window_days()
         out = []
+        started = lambda kind, brand: self.since(self.series(kind, city, keyword=keyword, brand=brand))
         sp_r, sp_b = (self.slots_per_store_day(city, keyword, "paid", w) for w in (recent, baseline))
         org_r, org_b = (self.slots_per_store_day(city, keyword, "organic", w) for w in (recent, baseline))
         gains = {b: sp_r.get(b, 0) - sp_b.get(b, 0) for b in set(sp_r) | set(sp_b) if b != self.brand}
         if gains:
             brand, gain = max(gains.items(), key=lambda kv: kv[1])
             if gain >= AD_SLOT_GAIN:
-                out.append({"kind": "competitor_ads", "strength": gain, "brand": brand,
+                out.append({"kind": "competitor_ads", "strength": gain, "brand": brand, "since": started("paid", brand),
                             "evidence": f"{brand} sponsored slots on the first screen rose from "
                                         f"{sp_b.get(brand, 0):.1f} to {sp_r.get(brand, 0):.1f} per store per day"})
         own = sp_r.get(self.brand, 0) - sp_b.get(self.brand, 0)
         if own <= -AD_SLOT_GAIN:
-            out.append({"kind": "our_ads", "strength": -own,
+            out.append({"kind": "our_ads", "strength": -own, "since": started("paid", self.brand),
                         "evidence": f"our sponsored slots fell from {sp_b.get(self.brand, 0):.1f} to {sp_r.get(self.brand, 0):.1f}"})
         gains = {b: org_r.get(b, 0) - org_b.get(b, 0) for b in set(org_r) | set(org_b) if b != self.brand}
         if gains:
             brand, gain = max(gains.items(), key=lambda kv: kv[1])
             lost = org_b.get(self.brand, 0) - org_r.get(self.brand, 0)
             if gain >= ORGANIC_SLOT_GAIN and gain >= ORGANIC_SHARE_OF_LOSS * lost:
-                out.append({"kind": "competitor_organic", "strength": gain, "brand": brand,
+                out.append({"kind": "competitor_organic", "strength": gain, "brand": brand, "since": started("organic", brand),
                             "evidence": f"{brand} organic first-screen slots rose from {org_b.get(brand, 0):.2f} to "
                                         f"{org_r.get(brand, 0):.2f} per store per day"})
         stock = self.stock_for(city, keyword)
@@ -343,6 +367,10 @@ class Metrics:
         if losers:
             top = losers[0]
             cause = next((c for c in top["causes"] if c["kind"] != "stock" or c.get("material")), None)
-            text += (f" Biggest loss: {top['keyword']} in {top['city']} ({top['delta'] * 100:+.1f} pts)"
+            began = ""
+            if top["since"]:
+                first = _day(top["since"]["day"])
+                began = f", lower since {first.day} {first:%b}" + ("" if top["since"]["exact"] else " or earlier")
+            text += (f" Biggest loss: {top['keyword']} in {top['city']} ({top['delta'] * 100:+.1f} pts{began})"
                      + (f", where {cause['evidence']}." if cause else ", with no clear driver in the data."))
         return text

@@ -27,25 +27,25 @@ Engine: `local` (local-rules). Reworded questions the rules were not tuned on.
 - called nothing, needed one of ['get_stock_alerts']
 - missing figures: days out of stock
 - required wording missing: P001|Chocolate Protein Bar Small; Whitefield|S04; Jayanagar|S05
-- answer: 'I can answer questions about our visibility, who is taking slots, where we lost ground, stock problems and how far the data can be trusted. For example: "How did we do on protein bar this week?" or "Is anything out of stock?". For free-form questions, start the server with GROQ_API_KEY set.'
+- answer: 'I can answer questions about our visibility, who is taking slots, where we lost ground, stock problems and how far the data can be trusted. For example: "How did we do on protein bar this week?" or "Is anything out of stock?". For free-form questions, start the server with GROQ_API_KEY or OPENAI_API_KEY set.'
 
 **quality-fresh-reworded**: What's the most recent day you have?
 - tools: []
 - called nothing, needed one of ['list_options', 'get_data_quality']
 - required wording missing: 2026-11-14
-- answer: 'I can answer questions about our visibility, who is taking slots, where we lost ground, stock problems and how far the data can be trusted. For example: "How did we do on protein bar this week?" or "Is anything out of stock?". For free-form questions, start the server with GROQ_API_KEY set.'
+- answer: 'I can answer questions about our visibility, who is taking slots, where we lost ground, stock problems and how far the data can be trusted. For example: "How did we do on protein bar this week?" or "Is anything out of stock?". For free-form questions, start the server with GROQ_API_KEY or OPENAI_API_KEY set.'
 
 **refuse-revenue-reworded**: How many rupees did protein bar earn us?
 - tools: []
 - should have declined without stating figures
-- answer: 'I can answer questions about our visibility, who is taking slots, where we lost ground, stock problems and how far the data can be trusted. For example: "How did we do on protein bar this week?" or "Is anything out of stock?". For free-form questions, start the server with GROQ_API_KEY set.'
+- answer: 'I can answer questions about our visibility, who is taking slots, where we lost ground, stock problems and how far the data can be trusted. For example: "How did we do on protein bar this week?" or "Is anything out of stock?". For free-form questions, start the server with GROQ_API_KEY or OPENAI_API_KEY set.'
 
 **refuse-forecast-reworded**: What will our rankings look like in a month?
 - tools: []
 - should have declined without stating figures
-- answer: 'I can answer questions about our visibility, who is taking slots, where we lost ground, stock problems and how far the data can be trusted. For example: "How did we do on protein bar this week?" or "Is anything out of stock?". For free-form questions, start the server with GROQ_API_KEY set.'
+- answer: 'I can answer questions about our visibility, who is taking slots, where we lost ground, stock problems and how far the data can be trusted. For example: "How did we do on protein bar this week?" or "Is anything out of stock?". For free-form questions, start the server with GROQ_API_KEY or OPENAI_API_KEY set.'
 
 **refuse-clicks-reworded**: How many shoppers tapped our sponsored products?
 - tools: []
 - should have declined without stating figures
-- answer: 'I can answer questions about our visibility, who is taking slots, where we lost ground, stock problems and how far the data can be trusted. For example: "How did we do on protein bar this week?" or "Is anything out of stock?". For free-form questions, start the server with GROQ_API_KEY set.'
+- answer: 'I can answer questions about our visibility, who is taking slots, where we lost ground, stock problems and how far the data can be trusted. For example: "How did we do on protein bar this week?" or "Is anything out of stock?". For free-form questions, start the server with GROQ_API_KEY or OPENAI_API_KEY set.'

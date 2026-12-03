@@ -2,7 +2,7 @@
 
 A pipeline that crawls QuickShelf (a practice quick-commerce platform), stores what it finds, checks whether the
 data can be trusted, and shows Peakfuel's brand manager one morning page with an ask-box. The mock's behaviour is
-measured in [EXPLORATION.md](EXPLORATION.md). Everything here is tested (160 tests). The one thing never run is the
+measured in [EXPLORATION.md](EXPLORATION.md). The code has 175 automated tests. The one thing never run is the
 ask-box against a live model service, because no key was available while building; see "How I know it is right".
 
 ## How to run it
@@ -46,7 +46,7 @@ server after changing either. Never paste a key into a chat or a committed file.
 
 **Checks you can run**
 ```powershell
-python -m unittest discover -s tests -t .   # all 160 tests, no key and no network needed
+python -m unittest discover -s tests -t .   # all 175 tests, no key and no network needed
 python eval.py tools                        # do the tools return every figure a correct answer needs (no key)
 python eval.py local                        # golden questions through the no-key fallback
 python eval.py live                         # the same through your model; asks before using your quota
@@ -139,12 +139,16 @@ How the numbers are defined, and the choices I made (all are judgement, none are
   store per day (or 0.3 organic slots and at least 40% of what we lost). Stock counts as the
   driver only if the affected stores fell 3+ points more than the rest. A first version of the
   organic rule was too eager (it fired on one refilled slot) and I tightened it after a test showed it.
+- **Since when:** a change's start is the first day of the unbroken run, ending on the latest day, in which
+  the daily value is past halfway from the 7-day "before" average to the 3-day "after" average. It is only
+  given for changes that pass the noise rule. A day that was not measured does not end the run, and if one
+  sits just before it the date is shown as "or earlier". One noisy day can make the date look later than it was.
 - **Empty searches** (zero results) are left out of the average rather than counted as 0%.
 - **Stock:** a product counts as out of stock only if every listing of it was, because
   about 9 in 10 single out-of-stock days clear by the next day.
 
 On the current crawl the page's main finding is that Peakfuel's organic share in Bengaluru fell,
-driven by `protein bar` (-11.0 pts) and `energy bar` (-18.9 pts) from 11 November, when Brawn took
+driven by `protein bar` (-11.0 pts) and `energy bar` (-18.9 pts), both lower since 11 November, when Brawn took
 both sponsored slots. Our own ads did not change, and `P001` (Chocolate Protein Bar Small) has been
 out of stock for 4 days in Jayanagar and Whitefield but those stores did not fall more than the rest.
 I recomputed the headline shares, the windows' change, one loss and the stock runs with plain SQL
@@ -186,6 +190,13 @@ data quality, things that must be declined, and an ambiguous one):
 | No-key fallback on the golden questions it was built alongside | 33 of 33 |
 | No-key fallback on 15 reworded questions it was **not** built for | **9 of 15** |
 | Live language model on the golden questions | **not run yet**; `python eval.py live` |
+
+**Reviewer-style questions.** I also asked the fallback ten questions of the kind in the brief and its
+background page. It first answered several badly: "is it going up or down" listed losses, "a competitor, our
+ads, or stock" answered only stock, two cities came back as one, and "which stores are worst", "since when"
+and "what happened on 9 November" had no real answer. These are fixed and covered by `tests/test_since.py`.
+Because I fixed the rules against those questions, they show the cases work, not how the fallback copes with
+new wording.
 
 The 33 of 33 only shows the fallback is consistent with its own rules. The reworded set is the
 honest number. Its first run (`evals/report_local_heldout_first_run.md`) was 9 of 15 and exposed a real
@@ -231,7 +242,7 @@ Some of this was the deadline, and some was a choice. I would do all of it with 
   would move it to React with real components and a proper chart library.
 - **No automatic scheduling or alerts.** Every run is started by hand, and nothing sends a message when
   coverage drops. The checks exist (`check.py`); nothing runs them on its own yet. See the next section.
-- **Fewer automated test cases than I would like.** The 160 tests cover the logic: the crawler, the build, the
+- **Fewer automated test cases than I would like.** The 175 tests cover the logic: the crawler, the build, the
   checks, the metrics, the tools and the figure check. They do not cover a full unattended run from start to
   finish, the page in a real browser, or a live model. I kept this limited for now and plan to add more.
 - **The ask-box has not been run against a live model.** The fallback scored only 9 of 15 on reworded
@@ -239,8 +250,6 @@ Some of this was the deadline, and some was a choice. I would do all of it with 
 - **Thresholds are my judgement, not measured.** Trust thresholds, the 3-day and 7-day windows and the
   "twice the standard error" noise rule were set by me, and the windows were tuned on the data I had. Stores
   count equally because the data has no traffic numbers.
-- **The page does not say when a change began.** It shows the last 3 days against the 7 before, not "since 11
-  November". The data can answer that; I did not build it.
 - **One brand at a time, and a hand-written duplicate-store file.** The brand is fixed to Peakfuel, and `S07 = S03`
   comes from a small config file that the build checks against the data. A new duplicate would be missed
   until someone adds it.

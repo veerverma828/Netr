@@ -122,6 +122,8 @@
   .loss .shift { text-align: right; flex: none; }
   .loss .shift .delta-big { font: 400 clamp(34px, 4.4vw, 46px)/1 var(--serif); letter-spacing: -0.03em; }
   .loss .shift .path { margin-top: 6px; font-size: 13px; color: var(--ink-3); }
+  .loss .shift .since-line { margin-top: 2px; }
+  .loss .drivers .since { color: var(--ink-3); white-space: nowrap; }
   .drivers { list-style: none; margin: 24px 0 0; padding: 0; max-width: 680px; }
   .drivers li { display: grid; grid-template-columns: 148px 1fr; gap: 4px 20px; padding: 10px 0; border-top: 1px solid var(--line); font-size: 14px; color: var(--ink-2); }
   .drivers li:first-child { border-top: 0; padding-top: 0; }
@@ -286,6 +288,9 @@ function metric(label, v, recent) {
   </div>`;
 }
 
+const sinceDay = (s) => s ? `since ${shortDay(s.day).replace(" ", " ")}${s.exact ? "" : " or earlier"}` : "";   // when a change began
+const driver = (c) => `${esc(c.evidence)}${c.since ? `<span class="since">, ${esc(sinceDay(c.since))}</span>` : ""}`;
+
 function loss(l) {
   const main = l.causes.find((c) => c.kind === l.primary), others = l.causes.filter((c) => c !== main);
   const worst = Math.max(...l.stores.map((s) => Math.abs(s.delta)), 0.01);
@@ -293,11 +298,11 @@ function loss(l) {
     <div class="loss-head">
       <div><h3>${esc(l.keyword[0].toUpperCase() + l.keyword.slice(1))}</h3><div class="where">${esc(l.city)} · ${l.volume.toLocaleString()} searches a month</div></div>
       <div class="shift"><div class="delta-big num d down">${signed(l.delta * 100)}<span style="font-size:.4em;margin-left:4px">pts</span></div>
-        <div class="path num">${pctText(l.before)}% ${"→"} ${pctText(l.after)}%</div></div>
+        <div class="path num">${pctText(l.before)}% ${"→"} ${pctText(l.after)}%</div>${l.since ? `<div class="path since-line">Lower ${esc(sinceDay(l.since))}</div>` : ""}</div>
     </div>
     <div class="loss-body"><ul class="drivers">
-      ${main ? `<li class="main"><span class="k">${esc(KIND[main.kind])}</span><span>${esc(main.evidence)}</span></li>` : `<li class="main"><span class="k">${KIND.unclear}</span><span>No competitor or ad change in the data explains it.</span></li>`}
-      ${others.map((c) => `<li><span class="k">${esc(KIND[c.kind])}</span><span>${esc(c.evidence)}</span></li>`).join("")}
+      ${main ? `<li class="main"><span class="k">${esc(KIND[main.kind])}</span><span>${driver(main)}</span></li>` : `<li class="main"><span class="k">${KIND.unclear}</span><span>No competitor or ad change in the data explains it.</span></li>`}
+      ${others.map((c) => `<li><span class="k">${esc(KIND[c.kind])}</span><span>${driver(c)}</span></li>`).join("")}
     </ul>
     <div class="stores" role="list" aria-label="Change in organic share by store, in points">${l.stores.map((s) => `<div class="row" role="listitem"><span>${esc(s.store)}</span><span class="track"><span class="fill ${s.delta > 0 ? "up" : ""}" style="width:${Math.min(100, Math.abs(s.delta) / worst * 100)}%"></span></span><span class="v">${signed(s.delta * 100)}</span></div>`).join("")}</div></div>
   </article>`;
@@ -321,7 +326,7 @@ function notes(page) {
   return `<div class="notes">${parts.filter(([, h]) => h).map(([t, h]) => `<details><summary>${t}</summary><ul>${h}</ul></details>`).join("")}</div>`;
 }
 
-const SUGGESTIONS = ["How did we do on protein bar this week?", "Which keywords did we lose ground on in Bengaluru?", "Who took our slots on protein bar in Bengaluru?", "Is anything out of stock that shouldn't be?", "What can't this data tell me?"];
+const SUGGESTIONS = ["How did we do on protein bar this week?", "Which keywords did we lose ground on in Bengaluru?", "Who took our slots on protein bar in Bengaluru, and since when?", "Is anything out of stock that shouldn't be?", "What can't this data tell me?"];
 const ICON_OK = `<svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><circle cx="7" cy="7" r="6.2" fill="none" stroke="currentColor"/><path d="M4.2 7.2 6.2 9.2 9.9 5.2" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 const ICON_WARN = `<svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M7 1.3 13 12H1z" fill="none" stroke="currentColor" stroke-linejoin="round"/><path d="M7 5.4v3M7 10v.1" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>`;
 
@@ -363,6 +368,7 @@ function render(page) {
     <section class="block">${head("05", "What this page does not know", esc(page.trust.text))}<div class="body">${notes(page)}</div></section>
     <footer class="definition">Share is our slots divided by first-screen slots (positions 1 to 8), averaged over stores and weighted by each keyword's monthly searches.
       A change compares the last 3 days with the 7 before them, leaving out the day between, and counts only when it is more than twice its normal day-to-day noise.
+      "Since" is the first day of the unbroken run, up to the latest day, past halfway from the old level to the new one.
       Drivers show what changed alongside a loss; they do not prove cause.</footer></div>`;
   wireAsk();
 }
