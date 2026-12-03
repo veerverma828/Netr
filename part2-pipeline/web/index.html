@@ -163,6 +163,10 @@
   .qa { margin-top: 44px; padding-top: 28px; border-top: 1px solid var(--line); animation: rise .35s ease both; }
   .qa .q { font-size: 13px; color: var(--ink-3); }
   .qa .a { margin-top: 12px; max-width: 640px; white-space: pre-wrap; font-size: 17px; line-height: 1.6; }
+  .qa .a strong { font-weight: 600; }
+  .qa .a .li { position: relative; margin-top: 8px; padding-left: 20px; }
+  .qa .a .li::before { content: "•"; position: absolute; left: 4px; color: var(--ink-3); }
+  .qa .a .gap { height: .8em; }
   .qa .a.error { color: var(--loss); font-size: 15px; }
   .verdict { display: flex; align-items: center; gap: 8px; margin-top: 18px; font-size: 13px; }
   .verdict svg { flex: none; }
@@ -394,6 +398,17 @@ function lookups(trace) {
   if (!trace.length) return `<p class="meta">The assistant looked nothing up, so nothing backs this answer.</p>`;
   return trace.map((t) => `<details><summary>${esc(t.name)}(${esc(Object.entries(t.input).map(([k, v]) => `${k}=${v}`).join(", "))})${t.error ? " · error" : ""}</summary><pre>${esc(JSON.stringify(t.error ? {error: t.error} : t.result, null, 1))}</pre></details>`).join("");
 }
+// A model sometimes marks up its answer even though it is asked for plain text. Show bold and bullets as such.
+// The text is escaped first, so the only tags in the result are the ones added here.
+function rich(text) {
+  const inline = (t) => t.replace(/\*\*(.+?)\*\*/g, "<strong>$1</strong>").replace(/`([^`]+)`/g, "$1");
+  return nb(esc(text.trim())).split(/\r?\n/).map((line) => {
+    const item = line.match(/^\s*[-*•]\s+(.*)/), heading = line.match(/^\s*#{1,6}\s+(.*)/);
+    if (item) return `<div class="li">${inline(item[1])}</div>`;
+    if (heading) return `<div><strong>${inline(heading[1])}</strong></div>`;
+    return line.trim() ? `<div>${inline(line)}</div>` : `<div class="gap"></div>`;
+  }).join("");
+}
 async function ask(question) {
   const btn = $("askbtn"), status = $("askstatus"), box = document.createElement("div");
   box.className = "qa"; btn.disabled = true; status.textContent = "Looking at the data…";
@@ -403,7 +418,7 @@ async function ask(question) {
     if (!r.ok) throw new Error(body.error || r.statusText);
     history.push([question, body.text]);
     const n = body.tool_trace.length;
-    box.innerHTML = `<div class="q">${esc(question)}</div><div class="a">${esc(body.text)}</div>${verdict(body.grounding)}
+    box.innerHTML = `<div class="q">${esc(question)}</div><div class="a">${rich(body.text)}</div>${verdict(body.grounding)}
       ${body.truncated ? `<p class="meta quiet">This answer was cut off.</p>` : ""}
       <details class="how"><summary>How we know · ${n} lookup${n === 1 ? "" : "s"}</summary>${lookups(body.tool_trace)}
         <p class="meta">${body.engine === "local" ? "Built-in rule-based assistant, no model key" : esc(body.model)}${body.usage.input_tokens ? ` · ${body.usage.input_tokens} tokens in, ${body.usage.output_tokens} out` : ""}</p></details>`;

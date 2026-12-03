@@ -41,8 +41,16 @@ share, so protein bar (−11.0 pts, 92,000 searches a month) sits above energy b
 ![Table of out-of-stock products marked Act now or Watch, and below it the ask-box with five suggested questions](docs/screenshots/stock-and-ask-box.png)
 
 *Products out of stock two or more days in a row, marked "Act now" or "Watch". Below, the ask-box with its
-suggested questions, set up here with `openai/gpt-oss-120b` on Groq and shown before a question is asked. See
-[how its answers are checked](part2-pipeline/README.md#the-ask-box-answers-from-tools-checked-figure-by-figure).*
+suggested questions, set up here with `openai/gpt-oss-120b` on Groq.*
+
+### 4. The ask-box answering a question
+
+![The ask-box answering "How did we do on protein bar this week?" with organic and paid shares and their recent trend, a note that all 16 figures appear in the data, and a "How we know" link](docs/screenshots/ask-box-answer.png)
+
+*A plain-English question, answered after one lookup in the data. The line under the answer reports the figure
+check, here all 16 figures found, and "How we know" opens the lookup behind it. The check covers figures, not
+every word of a sentence. See
+[how answers are checked](part2-pipeline/README.md#the-ask-box-answers-from-tools-checked-figure-by-figure).*
 
 ## What is where
 
