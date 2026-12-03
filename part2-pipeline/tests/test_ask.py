@@ -202,7 +202,7 @@ class OpenAICompatModelTest(unittest.TestCase):
                     {"role": "tool", "tool_call_id": "c1", "name": "get_stock_alerts", "content": "{}", "is_error": False}]
         reply = self.make(client).complete("SYSTEM", messages, self.TOOLS)
         request = sent[0]
-        self.assertEqual((request["model"], request["tool_choice"], request["temperature"]), ("llama-3.3-70b-versatile", "auto", 0))
+        self.assertEqual((request["model"], request["tool_choice"], request["temperature"]), ("openai/gpt-oss-120b", "auto", 0))
         self.assertEqual(request["tools"], [{"type": "function", "function": {"name": "get_stock_alerts", "description": "d",
                                                                               "parameters": {"type": "object", "properties": {}}}}])
         self.assertEqual(request["messages"][0], {"role": "system", "content": "SYSTEM"})
@@ -278,9 +278,9 @@ class ProviderSelectionTest(unittest.TestCase):
         self.assertIsNone(provider_from_environment({}))
 
     def test_groq(self):
-        p = provider_from_environment({"GROQ_API_KEY": "k", "GROQ_MODEL": "openai/gpt-oss-120b"})
-        self.assertEqual((p["engine"], p["key_env"], p["model"]), ("groq", "GROQ_API_KEY", "openai/gpt-oss-120b"))
-        self.assertEqual(provider_from_environment({"GROQ_API_KEY": "k"})["model"], "llama-3.3-70b-versatile")
+        p = provider_from_environment({"GROQ_API_KEY": "k", "GROQ_MODEL": "openai/gpt-oss-20b"})
+        self.assertEqual((p["engine"], p["key_env"], p["model"]), ("groq", "GROQ_API_KEY", "openai/gpt-oss-20b"))
+        self.assertEqual(provider_from_environment({"GROQ_API_KEY": "k"})["model"], "openai/gpt-oss-120b")
 
     def test_openai_uses_its_own_default_address(self):
         p = provider_from_environment({"OPENAI_API_KEY": "k"})
@@ -292,7 +292,7 @@ class ProviderSelectionTest(unittest.TestCase):
 
     def test_a_groq_key_is_recognised_by_its_prefix_even_in_openai_api_key(self):
         p = provider_from_environment({"OPENAI_API_KEY": "gsk_abc"})
-        self.assertEqual((p["engine"], p["base_url"], p["model"]), ("groq", "https://api.groq.com/openai/v1", "llama-3.3-70b-versatile"))
+        self.assertEqual((p["engine"], p["base_url"], p["model"]), ("groq", "https://api.groq.com/openai/v1", "openai/gpt-oss-120b"))
 
     def test_an_explicit_base_url_wins_over_detection(self):
         p = provider_from_environment({"OPENAI_API_KEY": "gsk_abc", "OPENAI_BASE_URL": "http://localhost:1234/v1", "OPENAI_MODEL": "m"})

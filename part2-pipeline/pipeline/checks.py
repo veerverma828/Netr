@@ -188,9 +188,12 @@ def notes(db):
     for (day, city), items in sorted(partial.items()):
         through = max(t for _, t in items)
         who = ", ".join(sorted(names[s] for s, _ in items))
+        rest = totals[city] - len(items)
+        others = "no store has them" if rest == 0 else f"only {rest} {'store has' if rest == 1 else 'stores have'} them"
         out.append((day, city, "not_measured",
-                    f"{city}, {day}: only positions 1-{through} were measured for {len(items)} of {totals[city]} stores "
-                    f"({who}); positions {through + 1}-24 are not measured there, not absent."))
+                    f"{city}, {day}: positions {through + 1}-24 are missing for {len(items)} of {totals[city]} stores "
+                    f"({who}), so {others}. Measured: positions 1-{through}. Positions {through + 1}-24 are "
+                    f"not measured there, not absent."))
     for day, city, store, keyword in db.execute(
             "SELECT day, city, store_id, keyword FROM v_serp_coverage WHERE status='not_measured' ORDER BY 1,2,3,4"):
         out.append((day, city, "not_measured", f"{names[store]}, {keyword}, {day}: not measured at all."))

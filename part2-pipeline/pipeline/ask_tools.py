@@ -129,7 +129,8 @@ class Tools:
         result = {"brand": self.m.brand, "scope": scope, "period": self._span(days),
                   "previous_period": self._span(before) if before else None, **block()}
         if days[-1] == self.m.latest_day:
-            result["trend"] = self._trend(scope)
+            # With groups, the key says whose trend this is, so it is not read as one group's.
+            result["trend_all_groups_combined" if group_by else "trend"] = self._trend(scope)
         if group_by:
             options = {"city": self.cities, "keyword": self.keywords, "store": self.store_ids}[group_by]
             if scope[group_by]:
@@ -205,11 +206,13 @@ class Tools:
 
     def get_stock_alerts(self):
         alerts = self.m.stock_alerts()
-        return {"as_of": self.m.latest_day, "alerts": [
+        return {"as_of": self.m.latest_day,
+                "products_affected": len({a["product_id"] for a in alerts}),
+                "product_store_cases": len(alerts), "alerts": [
             {"product_id": a["product_id"], "product": a["product"], "store": a["store"], "city": a["city"],
              "days_out_of_stock": a["days"], "since": a["since"], "severity": a["severity"],
              "best_position_on_latest_day": a["best_position"], "keywords": a["keywords"]} for a in alerts],
-            "rule": "out of stock means every listing of the product was; 2 days is watch, 3 or more is act"}
+            "rule": "each alert is one product in one store; out of stock means every listing of that product in that store was; 2 days is watch, 3 or more is act"}
 
     def get_data_quality(self, period=None, start_day=None, end_day=None, city=None):
         self._scope(city)
@@ -248,13 +251,23 @@ class Tools:
         city = {"type": "string", "enum": self.cities}
         keyword = {"type": "string", "enum": self.keywords}
 
+        def optional(spec):
+            # Every parameter is optional, and some models send null for "not used"; the service rejects the
+            # whole call unless the schema allows it. The tools treat null as left out.
+            out = {**spec, "type": [spec["type"], "null"]}
+            if "enum" in spec:
+                out["enum"] = [*spec["enum"], None]
+            return out
+
         def tool(name, description, properties=None):
             return {"name": name, "description": description,
-                    "input_schema": {"type": "object", "properties": properties or {}, "additionalProperties": False}}
+                    "input_schema": {"type": "object", "properties": {k: optional(v) for k, v in (properties or {}).items()},
+                                     "additionalProperties": False}}
         return [
             tool("list_options", "Dates covered, cities, stores, keywords with monthly searches, brands, and metric definitions. Call this to check names or dates."),
             tool("get_visibility", "Our share of first-screen slots (positions 1-8), organic and paid separately, for a period, with the previous equal-length period and the change in points. "
-                 "Optionally narrow to a city, keyword or store, or break down with group_by. When the period ends on the latest day, `trend` gives the page's own up-or-down comparison and, for a real change, the `since` date.",
+                 "Optionally narrow to a city, keyword or store, or break down with group_by. When the period ends on the latest day, `trend` gives the page's own up-or-down comparison and, for a real change, the `since` date. "
+                 "With group_by it is named `trend_all_groups_combined` and describes the whole selection, never one group; for one group's trend, call again narrowed to it.",
                  {"period": period, **dates, "city": city, "keyword": keyword,
                   "store": {"type": "string", "enum": self.store_ids}, "group_by": {"type": "string", "enum": ["city", "keyword", "store"]}}),
             tool("get_competitors", "Every brand's organic and paid first-screen share for a period, with the previous period and change in points. `since` is the day a real, still-continuing change began, or null.",

@@ -21,7 +21,6 @@ from pipeline.ask import Asker, ModelFailure, ModelNotConfigured, QuestionError,
 from pipeline.metrics import Metrics
 
 ROOT = Path(__file__).resolve().parent
-envfile.load()          # keys from .env, if there is one; the terminal's own variables win
 DB = Path(os.environ.get("QUICKSHELF_DB", ROOT / "data" / "quickshelf.db"))
 
 app = FastAPI(title="Peakfuel morning page")
@@ -120,4 +119,5 @@ def main(argv=None):
 
 
 if __name__ == "__main__":
+    envfile.load()          # keys from .env, if there is one; only when run, so importing (tests) never picks up a key
     sys.exit(main())

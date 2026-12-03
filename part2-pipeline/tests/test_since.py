@@ -72,6 +72,29 @@ class SinceTest(World):
         self.assertNotIn("since", brands[0]["organic"])
 
 
+class LiveAnswerMistakesTest(World):
+    """Each of these made a live model answer wrongly, or not at all."""
+
+    def test_a_grouped_result_does_not_offer_the_combined_trend_as_one_groups(self):
+        out = Tools(self.world()).get_visibility(period="this_week", group_by="city")
+        self.assertNotIn("trend", out)
+        self.assertIn("trend_all_groups_combined", out)
+
+    def test_stock_alerts_come_already_counted(self):
+        out = Tools(self.world()).get_stock_alerts()
+        self.assertEqual(out["product_store_cases"], len(out["alerts"]))
+        self.assertEqual(out["products_affected"], len({a["product_id"] for a in out["alerts"]}))
+
+    def test_optional_parameters_may_be_sent_as_null(self):
+        tools = Tools(self.world())
+        for spec in tools.specs():
+            for name, prop in spec["input_schema"]["properties"].items():
+                self.assertIn("null", prop["type"], name)
+                if "enum" in prop:
+                    self.assertIn(None, prop["enum"], name)
+        self.assertEqual(tools.run("get_data_quality", {"city": None, "period": None})["period"]["days"], len(ALL_DAYS))
+
+
 class FallbackQuestionsTest(World):
     def ask(self, question, history=()):
         m = self.world()

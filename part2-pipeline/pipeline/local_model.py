@@ -230,7 +230,7 @@ class LocalModel:
             line += f", {self._move(o['change_points'])} from {o['previous_share_pct']}% in the previous period ({dates})"
         line += "."
         out = [line]
-        trend = d.get("trend")
+        trend = d.get("trend") or d.get("trend_all_groups_combined")
         if trend and TREND.search(question) and trend["organic"]["change_points"] is not None:
             t = trend["organic"]
             text = (f"Trend: the last {trend['recent']['days']} days averaged {t['recent_pct']}%, "

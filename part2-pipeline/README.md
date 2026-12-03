@@ -2,8 +2,8 @@
 
 A pipeline that crawls QuickShelf (a practice quick-commerce platform), stores what it finds, checks whether the
 data can be trusted, and shows Peakfuel's brand manager one morning page with an ask-box. The mock's behaviour is
-measured in [EXPLORATION.md](EXPLORATION.md). The code has 175 automated tests. The one thing never run is the
-ask-box against a live model service, because no key was available while building; see "How I know it is right".
+measured in [EXPLORATION.md](EXPLORATION.md). The code has 178 automated tests. The ask-box has been spot-checked against Groq with
+`openai/gpt-oss-120b`; the full question set has not been run against a live model (see "How I know it is right").
 
 ## How to run it
 Python 3.10+ (built and tested on 3.14). Run everything from this folder, in PowerShell.
@@ -39,14 +39,14 @@ copy .env.example .env
 |---|---|
 | `OPENAI_API_KEY` | The key. Any OpenAI-compatible service works. `GROQ_API_KEY` is accepted as the same thing. A Groq key (starts with `gsk_`) selects Groq's address by itself |
 | `OPENAI_BASE_URL` | Optional. Only for services other than OpenAI or Groq |
-| `OPENAI_MODEL` | Optional. Defaults to `llama-3.3-70b-versatile` for Groq and `gpt-4o-mini` otherwise (`GROQ_MODEL` accepted). Pick a model that supports tool calls |
+| `OPENAI_MODEL` | Optional. Defaults to `openai/gpt-oss-120b` for Groq and `gpt-4o-mini` otherwise (`GROQ_MODEL` accepted). Pick a model that supports tool calls |
 
 `.env` is ignored by git, so a key is never committed. A variable set in the terminal overrides the file. Restart the
 server after changing either. Never paste a key into a chat or a committed file.
 
 **Checks you can run**
 ```powershell
-python -m unittest discover -s tests -t .   # all 175 tests, no key and no network needed
+python -m unittest discover -s tests -t .   # all 178 tests, no key and no network needed
 python eval.py tools                        # do the tools return every figure a correct answer needs (no key)
 python eval.py local                        # golden questions through the no-key fallback
 python eval.py live                         # the same through your model; asks before using your quota
@@ -61,8 +61,8 @@ Useful options: `crawl.py --days 2026-11-14` for one day, `--retry-unavailable` 
 Python for everything, with SQLite for storage and one plain HTML page. One language and
 no database server to set up, and short enough to explain and change live. The ask-box uses the
 official `openai` SDK, which Groq and many other services accept through their OpenAI-compatible
-endpoints, so one client class covers Groq (`GROQ_API_KEY`, default `llama-3.3-70b-versatile`, which Groq's
-tool-use docs list as supporting tool and parallel tool calls) and OpenAI or any compatible service
+endpoints, so one client class covers Groq (`GROQ_API_KEY`, default `openai/gpt-oss-120b`, which Groq
+recommends in place of `llama-3.3-70b-versatile`, shut down on 16 August 2026) and OpenAI or any compatible service
 (`OPENAI_API_KEY`, `OPENAI_BASE_URL`; a `gsk_` key selects Groq on its own). It works without a key.
 
 ### Storage: one SQLite file, raw data kept apart from derived data
@@ -189,7 +189,18 @@ data quality, things that must be declined, and an ambiguous one):
 | Checker flags a flipped direction on a real change | yes |
 | No-key fallback on the golden questions it was built alongside | 33 of 33 |
 | No-key fallback on 15 reworded questions it was **not** built for | **9 of 15** |
-| Live language model on the golden questions | **not run yet**; `python eval.py live` |
+| Live language model on the golden questions | **not run**; spot-checked on Groq (below). `python eval.py live` runs the set |
+
+**Live spot check.** I asked `openai/gpt-oss-120b` on Groq eight questions of the kind above and compared
+each answer with the tool results by reading it. On that pass six were right and two were wrong: it counted
+three out-of-stock products as four, and it presented the all-stores trend as Pune against Bengaluru. Both
+pass the figure check, which tests numbers, not what they are attached to, and does not read numbers written
+as words. Earlier tries also misread a note about 9 November, and some questions failed outright because the
+model sent `null` for unused tool parameters and the service rejected the call. The tools now return the
+counts, name the combined trend for what it is, accept `null`, and the note is reworded. The failed or wrong
+questions were asked again once and answered correctly. This is a small hand check, not a measured accuracy.
+Each question used about 4,000 to 4,700 tokens, so on Groq's free tier (8,000 tokens a minute for this model)
+several questions in quick succession can hit the limit.
 
 **Reviewer-style questions.** I also asked the fallback ten questions of the kind in the brief and its
 background page. It first answered several badly: "is it going up or down" listed losses, "a competitor, our
@@ -242,11 +253,11 @@ Some of this was the deadline, and some was a choice. I would do all of it with 
   would move it to React with real components and a proper chart library.
 - **No automatic scheduling or alerts.** Every run is started by hand, and nothing sends a message when
   coverage drops. The checks exist (`check.py`); nothing runs them on its own yet. See the next section.
-- **Fewer automated test cases than I would like.** The 175 tests cover the logic: the crawler, the build, the
+- **Fewer automated test cases than I would like.** The 178 tests cover the logic: the crawler, the build, the
   checks, the metrics, the tools and the figure check. They do not cover a full unattended run from start to
   finish, the page in a real browser, or a live model. I kept this limited for now and plan to add more.
-- **The ask-box has not been run against a live model.** The fallback scored only 9 of 15 on reworded
-  questions. A live run and a larger reworded set would show how well a real model does.
+- **The ask-box has not been properly evaluated against a live model.** I only spot-checked it. The fallback scored
+  only 9 of 15 on reworded questions. A full live run and a larger reworded set would show how well a real model does.
 - **Thresholds are my judgement, not measured.** Trust thresholds, the 3-day and 7-day windows and the
   "twice the standard error" noise rule were set by me, and the windows were tuned on the data I had. Stores
   count equally because the data has no traffic numbers.

@@ -26,7 +26,6 @@ from pipeline.grounding import _half_up, check, collect
 from pipeline.local_model import LocalModel
 from pipeline.metrics import Metrics
 
-envfile.load()
 DB = Path("data/quickshelf.db")
 OUT = Path("evals")
 
@@ -172,4 +171,5 @@ def main(argv=None):
 
 
 if __name__ == "__main__":
+    envfile.load()          # keys from .env, if there is one; only when run, so importing (tests) never picks up a key
     sys.exit(main())
