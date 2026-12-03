@@ -43,13 +43,21 @@ Totals seen: 0, 6, 20 and 24, giving 1, 1 (empty), 3 pages per search.
 - **Cost:** `S07` costs about 1/12 of the crawl requests for no new information. A production
   crawler could skip it once the duplicate is confirmed. Here it is kept to verify the check.
 
-## Preliminary signals
-These came from incomplete result lists, because the probe treated silent failures as
-successes. **I will recompute them after the crawler and checks.**
-- Bengaluru: Peakfuel's organic first-screen slots fell from about 2.1 to 1.8 per search
-  from around 11 November, mostly on `protein bar` and `energy bar`. Brawn's sponsored
-  slots in Bengaluru rose in the same period. Pune showed no change.
-- Peakfuel product `P001` looked out of stock at S05 on most late appearances.
+## Signals, rechecked on the full crawl
+The first probe saw these on incomplete result lists, because it treated silent failures as
+successes. They were recounted after the crawler and checks, with `S07` merged, comparing
+1–10 November with 11–14 November. Figures are plain averages per search with results, so
+they are not weighted by search volume like the shares on the page.
+
+- **Bengaluru:** Peakfuel's organic first-screen slots fell from 2.17 to 1.88 per search,
+  mostly on `protein bar` (2.45 to 1.46) and `energy bar` (3.10 to 1.58).
+- **Brawn's sponsored slots** in Bengaluru rose from 0.36 to 0.65 per search, and from 0.4 to
+  2.0 on both of those keywords, which is both sponsored slots.
+- **Pune:** little change, 2.34 to 2.39 organic slots per search.
+- **Stock:** every listing of Peakfuel product `P001` seen at `S04` (Whitefield) and `S05`
+  (Jayanagar) was out of stock on each day from 11 to 14 November.
+
+These show what changed together; they do not prove the cause.
 
 ## Consequences for the design
 1. Crawl **page 1 for everything first**, since pages 2–3 can fail persistently.
