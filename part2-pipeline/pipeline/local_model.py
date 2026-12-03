@@ -315,10 +315,21 @@ class LocalModel:
         return "\n".join(out)
 
     def _say_get_top_movers(self, d, question, ent):
+        gap = d.get("not_compared")
+        if gap and ent.get("city") and ent["city"] not in gap["cities"]:
+            gap = None                                            # the city asked about was compared
+        text = self._movers_text(d, question, ent, gap)
+        return f"{text}\n{gap['text']}" if gap and text else text or gap["text"]
+
+    def _movers_text(self, d, question, ent, gap):
+        """What can be said about losses; empty when nothing the question covers could be compared."""
         losses = [x for x in d["losses"] if ent.get("keyword") in (None, x["keyword"]) and ent.get("city") in (None, x["city"])]
         if not losses:
+            if gap and (ent.get("city") or len(gap["cities"]) == len(self.m.cities)):
+                return ""
             word = " for that keyword and city" if ent.get("keyword") or ent.get("city") else ""
-            return f"No keyword and city{word} has moved beyond normal day-to-day variation over the last {len(d['windows']['recent'])} days."
+            where = " in the cities that could be compared" if gap else ""
+            return f"No keyword and city{word}{where} has moved beyond normal day-to-day variation over the last {len(d['windows']['recent'])} days."
         if self.is_cause_question(question):
             return self._say_causes(losses)
         out = [f"Where we lost organic share (last {len(d['windows']['recent'])} days against the 7 before them):"]
@@ -342,12 +353,19 @@ class LocalModel:
         alerts = d["alerts"]
         if ent.get("store"):
             alerts = [a for a in alerts if a["store"] == self.m.stores[ent["store"]][0]]
+        gap = d.get("not_checked")
+        if gap and ent.get("store") and self.m.stores[ent["store"]][1] not in gap["cities"]:
+            gap = None
         if not alerts:
+            if gap:
+                return f"I found no out-of-stock product as of {d['as_of']}, but this is not an all-clear. {gap['text']}"
             return f"No product has been out of stock on every listing for 2 or more days as of {d['as_of']}."
         out = [f"Out of stock as of {d['as_of']}:"]
         for a in alerts[:6]:
             out.append(f"- {a['product']} ({a['product_id']}) in {a['store']}: {a['days_out_of_stock']} days since {a['since']} "
                        f"({'act now' if a['severity'] == 'act' else 'watch'}).")
+        if gap:
+            out.append(gap["text"])
         return "\n".join(out)
 
     def _say_get_data_quality(self, d, question, ent):

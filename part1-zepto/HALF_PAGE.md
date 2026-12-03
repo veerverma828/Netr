@@ -13,7 +13,7 @@
 **Checks.** Each page needs the right page number, products, names and a serving store. Row counts reconcile with saved pages; positions have no gaps; 11 offline tests pass. An early replay matched a screenshot's first 18 products and prices (an earlier store). Later, in desktop Chrome (Koramangala), the first 53 "ice cream" names matched. But "chips" and "cold coffee" differed from position 7, "energy drink" from 2, and "protein bar" from 1. **Unexplained:** the check was later, its store unconfirmed, and my crawl identified as a mobile browser.
 
 **Couldn't get or prove**
-- **`sponsored = no` means Zepto's ad flag was false, not that the slot was unpaid.** I never saw a flagged ad, or ad text in five live searches, so detection is unvalidated.
+- **`sponsored = no`: I saw no sponsored or ad label on Zepto's website, and Zepto's ad flag was false on every row.** With no sponsored result to test against, I could not confirm that my code would detect one.
 - `units_available` (`availableQuantity`) may not equal shelf stock. `price` is the selling price, not MRP or Pass price.
 - Nothing below page 2.
 - No pincode was returned for Koramangala or Yelahanka. Whitefield (560066) uses one point, its Convention Centre on ITPL Main Road.

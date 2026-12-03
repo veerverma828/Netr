@@ -308,9 +308,19 @@ function loss(l) {
   </article>`;
 }
 
-function stock(rows) {
-  if (!rows.length) return `<p class="quiet">No Peakfuel product has been out of stock for two or more days in a row.</p>`;
-  return `<table class="tbl"><thead><tr><th>Status</th><th>Product</th><th>Store</th><th>Out of stock</th><th>Best position</th></tr></thead><tbody>
+// Where something could not be looked at, say so; never let an empty list read as an all-clear.
+const gapNote = (gap) => gap ? `<p class="quiet"><strong>Not measured.</strong> ${esc(gap.text)}</p>` : "";
+
+function losses(page) {
+  const gap = page.not_compared, none = gap && gap.cities.length === Object.keys(page.visibility).length - 1;
+  if (page.losers.length) return page.losers.map(loss).join("") + gapNote(gap);
+  if (none) return gapNote(gap);
+  return `<p class="quiet">No keyword in ${gap ? "the cities that could be compared" : "any city"} moved beyond normal day-to-day variation.</p>` + gapNote(gap);
+}
+
+function stock(rows, gap) {
+  if (!rows.length) return gap ? gapNote(gap) : `<p class="quiet">No Peakfuel product has been out of stock for two or more days in a row.</p>`;
+  return `${gapNote(gap)}<table class="tbl"><thead><tr><th>Status</th><th>Product</th><th>Store</th><th>Out of stock</th><th>Best position</th></tr></thead><tbody>
     ${rows.map((r) => `<tr>
       <td><span class="st ${esc(r.severity)}"><i></i>${r.severity === "act" ? "Act now" : "Watch"}</span></td>
       <td>${esc(r.product)}<small>${esc(r.product_id)} · ${esc(r.keywords.join(", "))}</small></td>
@@ -356,9 +366,9 @@ function render(page) {
     <section class="block">${head("01", "Visibility", "Organic slots are earned and stay if the budget stops. Paid slots are rented. They are never added together.")}
       <div class="body metrics">${labels.map((l) => metric(l, page.visibility[l], page.recent_days)).join("")}</div></section>
     <section class="block">${head("02", "Where we lost ground", "Keyword and city moves beyond normal day-to-day variation, ranked by what they cost the overall share.")}
-      <div class="body">${page.losers.length ? page.losers.map(loss).join("") : `<p class="quiet">No keyword in any city moved beyond normal day-to-day variation.</p>`}
+      <div class="body">${losses(page)}
       ${page.gainers.length ? `<p class="quiet" style="margin-top:28px">Gaining: ${page.gainers.map((g) => `${esc(g.keyword)} in ${esc(g.city)} (${signed(g.delta * 100)} pts)`).join(", ")}.</p>` : ""}</div></section>
-    <section class="block">${head("03", "Stock", "Our products out of stock on every listing, two or more days in a row.")}<div class="body">${stock(page.stock)}</div></section>
+    <section class="block">${head("03", "Stock", "Our products out of stock on every listing, two or more days in a row.")}<div class="body">${stock(page.stock, page.stock_gap)}</div></section>
     <section class="block">${head("04", "Ask", "Plain-English questions, answered only from this data. Every figure in an answer is checked.")}
       <div class="body"><form class="ask-form" id="askform"><label class="sr" for="q">Your question</label>
         <input id="q" maxlength="500" placeholder="How did we do on protein bar this week?" autocomplete="off">

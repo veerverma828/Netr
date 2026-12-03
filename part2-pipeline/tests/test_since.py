@@ -95,6 +95,42 @@ class LiveAnswerMistakesTest(World):
         self.assertEqual(tools.run("get_data_quality", {"city": None, "period": None})["period"]["days"], len(ALL_DAYS))
 
 
+class UnfinishedCrawlTest(World):
+    """A crawl stopped before the latest days must not read as "nothing moved" or "nothing out of stock"."""
+
+    def stopped(self, cities=("Blr", "Pune")):
+        probe = self.world()
+        gone = {s for s, (_, c) in probe.stores.items() if c in cities}
+        return self.world(missing=lambda s, d: s in gone and d >= ALL_DAYS[-3])
+
+    def ask(self, m, question):
+        return Asker(m, LocalModel(m)).ask(question).text
+
+    def test_a_complete_crawl_reports_no_gap(self):
+        m = self.world()
+        self.assertIsNone(m.comparison_gap())
+        self.assertIsNone(m.stock_gap())
+        self.assertNotIn("not_compared", Tools(m).get_top_movers())
+        self.assertNotIn("not_checked", Tools(m).get_stock_alerts())
+
+    def test_unmeasured_recent_days_are_said_and_not_reported_as_no_movement(self):
+        probe = self.world()
+        m = self.stopped(tuple(probe.cities))
+        self.assertEqual(m.page()["not_compared"]["cities"], m.cities)
+        answer = self.ask(m, "Where did we lose ground?")
+        self.assertIn("cannot be said", answer)
+        self.assertNotIn("has moved beyond", answer)
+        stock = self.ask(m, "Is anything out of stock?")
+        self.assertIn("not fully checked", stock)
+        self.assertNotIn("No product has been out of stock", stock)
+
+    def test_only_the_unmeasured_city_is_named(self):
+        m = self.stopped(("Pune",))
+        self.assertEqual(m.comparison_gap()["cities"], ["Pune"])
+        self.assertEqual(m.stock_gap()["cities"], ["Pune"])
+        self.assertIn("Pune cannot be said", self.ask(m, "Where did we lose ground?"))
+
+
 class FallbackQuestionsTest(World):
     def ask(self, question, history=()):
         m = self.world()

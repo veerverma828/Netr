@@ -199,14 +199,17 @@ class Tools:
                                  **(_since(c["since"]) if "since" in c else {})} for c in r["causes"]]
             entry["stores"] = [{"store": s["store"], "change_points": _pct(s["delta"])} for s in r["stores"]]
             losers.append(entry)
-        return {"windows": {"recent": recent, "baseline": baseline,
+        gap = self.m.comparison_gap()
+        return {**({"not_compared": gap} if gap else {}),
+                "windows": {"recent": recent, "baseline": baseline,
                             "rule": "recent days against the 7 days before them, leaving out the day between; a move is listed only if it exceeds twice its normal day-to-day noise"},
                 "losses": losers, "gains": [row(g) for g in page["gainers"]],
                 "note": "drivers show what changed alongside a loss; they are evidence, not proof of cause"}
 
     def get_stock_alerts(self):
         alerts = self.m.stock_alerts()
-        return {"as_of": self.m.latest_day,
+        gap = self.m.stock_gap()
+        return {**({"not_checked": gap} if gap else {}), "as_of": self.m.latest_day,
                 "products_affected": len({a["product_id"] for a in alerts}),
                 "product_store_cases": len(alerts), "alerts": [
             {"product_id": a["product_id"], "product": a["product"], "store": a["store"], "city": a["city"],

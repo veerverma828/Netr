@@ -2,7 +2,7 @@
 
 A pipeline that crawls QuickShelf (a practice quick-commerce platform), stores what it finds, checks whether the
 data can be trusted, and shows Peakfuel's brand manager one morning page with an ask-box. The mock's behaviour is
-measured in [EXPLORATION.md](EXPLORATION.md). The code has 178 automated tests. The ask-box has been spot-checked against Groq with
+measured in [EXPLORATION.md](EXPLORATION.md). The code has 181 automated tests. The ask-box has been spot-checked against Groq with
 `openai/gpt-oss-120b`; the full question set has not been run against a live model (see "How I know it is right").
 
 ## How to run it
@@ -46,7 +46,7 @@ server after changing either. Never paste a key into a chat or a committed file.
 
 **Checks you can run**
 ```powershell
-python -m unittest discover -s tests -t .   # all 178 tests, no key and no network needed
+python -m unittest discover -s tests -t .   # all 181 tests, no key and no network needed
 python eval.py tools                        # do the tools return every figure a correct answer needs (no key)
 python eval.py local                        # golden questions through the no-key fallback
 python eval.py live                         # the same through your model; asks before using your quota
@@ -124,6 +124,9 @@ answers the brief's four morning questions in the order a brand manager asks the
    2+ days in a row up to the latest day. 2 days is "Watch", 3+ is "Act now".
 
 Days the checks do not trust are shown as **gaps, never as zeros**, and a banner says so.
+When the latest days are missing, for example after a crawl stopped partway, the losses and stock sections
+say **Not measured** and name the cities and days, and the ask-box does the same. An empty list is never
+shown as an all-clear for something that could not be looked at.
 
 How the numbers are defined, and the choices I made (all are judgement, none are measured):
 - **Equal weight per store.** The data has no store traffic, so every store counts the same.
@@ -253,7 +256,7 @@ Some of this was the deadline, and some was a choice. I would do all of it with 
   would move it to React with real components and a proper chart library.
 - **No automatic scheduling or alerts.** Every run is started by hand, and nothing sends a message when
   coverage drops. The checks exist (`check.py`); nothing runs them on its own yet. See the next section.
-- **Fewer automated test cases than I would like.** The 178 tests cover the logic: the crawler, the build, the
+- **Fewer automated test cases than I would like.** The 181 tests cover the logic: the crawler, the build, the
   checks, the metrics, the tools and the figure check. They do not cover a full unattended run from start to
   finish, the page in a real browser, or a live model. I kept this limited for now and plan to add more.
 - **The ask-box has not been properly evaluated against a live model.** I only spot-checked it. The fallback scored

@@ -199,7 +199,7 @@
    "grounding": true
   },
   "notes": [],
-  "answer": "First-screen data (positions 1-8) is trusted on 2026-11-09.\nPositions 9-24 are not trusted on: 2026-11-09 Bengaluru.\n- Bengaluru, 2026-11-09: only positions 1-8 were measured for 5 of 6 stores (HSR Layout, Hebbal, Jayanagar, Koramangala, Whitefield); positions 9-24 are not measured there, not absent.\n- 'matcha powder' has no results in Pune stores (70 store-days). The platform reported zero, so this is a real zero, not a gap.",
+  "answer": "First-screen data (positions 1-8) is trusted on 2026-11-09.\nPositions 9-24 are not trusted on: 2026-11-09 Bengaluru.\n- Bengaluru, 2026-11-09: positions 9-24 are missing for 5 of 6 stores (HSR Layout, Hebbal, Jayanagar, Koramangala, Whitefield), so only 1 store has them. Measured: positions 1-8. Positions 9-24 are not measured there, not absent.\n- 'matcha powder' has no results in Pune stores (70 store-days). The platform reported zero, so this is a real zero, not a gap.",
   "tools": [
    "get_data_quality"
   ]

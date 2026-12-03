@@ -217,6 +217,45 @@ class Metrics:
                 out.append({"store_id": store, "store": self.stores[store][0], "delta": delta})
         return sorted(out, key=lambda r: r["delta"])
 
+    # ---------------------------------------------------------------- gaps
+    # "Nothing moved" and "nothing is out of stock" may only be said where it was possible to look.
+    def comparison_gap(self):
+        """Cities where "did it move?" cannot be answered, or None when every city could be compared."""
+        recent, baseline = self.window_days()
+        cities, days = [], set()
+        for city in self.cities:
+            if (sum(self.trusted(d, city) for d in recent) < MIN_RECENT
+                    or sum(self.trusted(d, city) for d in baseline) < MIN_BASELINE):
+                cities.append(city)
+                days.update(d for d in recent + baseline if not self.trusted(d, city))
+        if not cities:
+            return None
+        why = (f"first-screen data was not trusted on {', '.join(sorted(days))}" if days
+               else "the data does not cover enough days")
+        return {"cities": cities, "text":
+                f"Whether we lost ground in {' and '.join(cities)} cannot be said: {why}. A comparison needs "
+                f"{MIN_RECENT} of the last {RECENT_DAYS} days and {MIN_BASELINE} of the {BASELINE_DAYS} days before."}
+
+    def stock_gap(self):
+        """Cities where the latest days do not allow a full stock check, or None."""
+        last = _day(self.latest_day)
+        needed = [(last - timedelta(days=i)).isoformat() for i in range(STOCK_WATCH_DAYS - 1, -1, -1)]
+        cities, texts = [], []
+        for city in self.cities:
+            first = [d for d in needed if not self.trusted(d, city)]
+            depth = [d for d in needed if self.depth_verdict.get((d, city)) == "not_trusted"]
+            if first:
+                texts.append(f"Stock was not fully checked in {city}: data for {', '.join(first)} was not trusted.")
+            elif depth:
+                texts.append(f"In {city}, positions 9-24 were not measured well enough on {', '.join(depth)}, "
+                             "so stock below the first screen was not checked.")
+            else:
+                continue
+            cities.append(city)
+        if not cities:
+            return None
+        return {"cities": cities, "text": " ".join(texts) + " A product may be out of stock without being listed here."}
+
     # --------------------------------------------------------- brand slots
     def slots_per_store_day(self, city, keyword, kind, days):
         """{brand: average first-screen slots per store-day} over the trusted days given."""
@@ -339,7 +378,7 @@ class Metrics:
         return {
             "brand": self.brand, "latest_day": self.latest_day, "recent_days": recent, "baseline_days": baseline,
             "built_at": self.built_at, "visibility": visibility, "losers": losers, "gainers": gainers,
-            "stock": alerts, "trust": self.trust_summary(recent + baseline), "headline": self.headline(visibility, losers),
+            "stock": alerts, "not_compared": self.comparison_gap(), "stock_gap": self.stock_gap(), "trust": self.trust_summary(recent + baseline), "headline": self.headline(visibility, losers),
             "notes": [{"day": d, "city": c, "kind": k, "text": t} for d, c, k, t in self.notes]}
 
     def trust_summary(self, days):
