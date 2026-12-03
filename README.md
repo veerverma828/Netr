@@ -10,10 +10,39 @@
 Two pieces of work: real search results collected from Zepto for three Bengaluru addresses, and an end-to-end
 pipeline over the practice platform QuickShelf that ends in a one-page morning view with an ask-box.
 
-**Jump to:** [Run Part 2](part2-pipeline/README.md#how-to-run-it) ·
+**Jump to:** [Screenshots](#what-it-looks-like) ·
+[Run Part 2](part2-pipeline/README.md#how-to-run-it) ·
 [Part 1 half-page note](part1-zepto/HALF_PAGE.md) ·
 [Part 1 data (CSV)](part1-zepto/zepto_amul_bengaluru_2026-12-01.csv) ·
 [How answers are checked](part2-pipeline/README.md#the-ask-box-answers-from-tools-checked-figure-by-figure)
+
+## What it looks like
+
+The Part 2 page, running on data crawled from the QuickShelf mock. Peakfuel is the brand we watch. Click a
+screenshot to see it full size.
+
+### 1. Morning view: the headline and visibility
+
+![Morning view: organic share of the first screen at 24.5%, down 2.3 points, with the biggest loss named, and trend lines for all stores, Bengaluru and Pune](docs/screenshots/morning-view.png)
+
+*One number and the sentence that explains it, then the trend for all stores and each city. Organic (earned)
+and paid (rented) slots are shown separately and never added together.*
+
+### 2. Where we lost ground, and what is behind it
+
+![Losses for protein bar and energy bar in Bengaluru, each with competitor ads, stock and competitor gain, and a bar chart of the stores that fell most](docs/screenshots/lost-ground.png)
+
+*Each loss is set against competitor ads, stock and competitor gains, with start dates and the stores that fell
+most. The page also says when something does not explain a loss. Losses are ranked by what they cost the overall
+share, so protein bar (−11.0 pts, 92,000 searches a month) sits above energy bar (−18.9 pts, 16,000).*
+
+### 3. Stock alerts and the AI ask-box
+
+![Table of out-of-stock products marked Act now or Watch, and below it the ask-box with five suggested questions](docs/screenshots/stock-and-ask-box.png)
+
+*Products out of stock two or more days in a row, marked "Act now" or "Watch". Below, the ask-box with its
+suggested questions, set up here with `openai/gpt-oss-120b` on Groq and shown before a question is asked. See
+[how its answers are checked](part2-pipeline/README.md#the-ask-box-answers-from-tools-checked-figure-by-figure).*
 
 ## What is where
 
