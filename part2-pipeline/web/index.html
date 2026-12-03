@@ -196,6 +196,16 @@
   .fade > * { animation: rise .5s ease both; }
   .fade > *:nth-child(2) { animation-delay: .05s; } .fade > *:nth-child(3) { animation-delay: .1s; }
   .fade > *:nth-child(4) { animation-delay: .15s; } .fade > *:nth-child(5) { animation-delay: .2s; }
+  /* motion: bars grow from the left, and the latest point and urgent marks send out a ring */
+  .wait { opacity: 0; }
+  .stores .fill { transform-origin: left; }
+  .dot, .tbl .st i { position: relative; }
+  .pt.last::before, .dot::after, .tbl .st.act i::after { content: ""; position: absolute; border-radius: 50%; opacity: 0; pointer-events: none; animation: ping 2.2s ease-out infinite; }
+  .pt.last::before { inset: 5px; background: var(--accent); animation-delay: 1.5s; }
+  .dot::after, .tbl .st.act i::after { inset: 0; background: inherit; }
+  .tbl .st.act i::after { background: currentColor; }
+  .askstatus.busy { animation: pulse 1.1s ease-in-out infinite; }
+  @keyframes ping { 0% { opacity: .55; transform: scale(1); } 70%, 100% { opacity: 0; transform: scale(2.8); } }
   @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
 
   /* -------------------------------------------------------------------- wide */
@@ -344,6 +354,47 @@ const SUGGESTIONS = ["How did we do on protein bar this week?", "Which keywords 
 const ICON_OK = `<svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><circle cx="7" cy="7" r="6.2" fill="none" stroke="currentColor"/><path d="M4.2 7.2 6.2 9.2 9.9 5.2" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
 const ICON_WARN = `<svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true"><path d="M7 1.3 13 12H1z" fill="none" stroke="currentColor" stroke-linejoin="round"/><path d="M7 5.4v3M7 10v.1" stroke="currentColor" stroke-width="1.3" stroke-linecap="round"/></svg>`;
 
+/* ---------------------------------------------------------------- motion */
+// Figures count up, lines draw and bars grow as each part comes into view. It always ends on the page as rendered,
+// and with reduced motion none of it runs.
+const still = () => matchMedia("(prefers-reduced-motion: reduce)").matches;
+const EASE = "cubic-bezier(.2,.7,.2,1)";
+const rise = (el, delay) => el.animate([{opacity: 0, transform: "translateY(8px)"}, {opacity: 1, transform: "none"}], {duration: 500, delay, easing: EASE, fill: "backwards"});
+
+function countUp(node, ms = 1200) {
+  const full = node.nodeValue, found = full.match(/\d+(\.\d+)?/);
+  if (!found) return;
+  const target = Number(found[0]), places = found[1] ? found[1].length - 1 : 0;
+  let start;
+  const frame = (now) => {
+    start ??= now;
+    const k = Math.min(1, (now - start) / ms);
+    node.nodeValue = k < 1 ? full.replace(found[0], (target * (1 - (1 - k) ** 3)).toFixed(places)) : full;
+    if (k < 1) requestAnimationFrame(frame);
+  };
+  requestAnimationFrame(frame);
+}
+
+function play(part) {
+  const each = (selector, fn) => part.querySelectorAll(selector).forEach(fn);
+  part.animate([{opacity: 0}, {opacity: 1}], 300);
+  each(".big, .value, .paid b, .delta-big, .stores .v", (el) => el.firstChild?.nodeType === 3 && countUp(el.firstChild));
+  each("svg.spark", (el) => el.animate([{clipPath: "inset(-8px 100% -8px -8px)"}, {clipPath: "inset(-8px -8px -8px -8px)"}], {duration: 1500, easing: "ease-in-out"}));
+  each(".pt", (el) => el.animate([{opacity: 0}, {opacity: 0, offset: .9}, {opacity: 1}], 1600));
+  each(".stores .fill", (el, i) => el.animate([{transform: "scaleX(0)"}, {transform: "scaleX(1)"}], {duration: 900, delay: 150 + i * 100, easing: EASE, fill: "backwards"}));
+  each(".drivers li", (el, i) => rise(el, i * 150));
+  each("tr", (el, i) => rise(el, i * 120));
+}
+
+function bringToLife(root) {
+  if (still() || !window.IntersectionObserver) return;
+  const watch = new IntersectionObserver((entries) => entries.forEach((e) => {
+    if (!e.isIntersecting) return;
+    watch.unobserve(e.target); e.target.classList.remove("wait"); play(e.target);
+  }), {threshold: .2});
+  root.querySelectorAll(".hero-body, .metric, .loss, .tbl tbody").forEach((el) => { el.classList.add("wait"); watch.observe(el); });
+}
+
 function render(page) {
   $("brandname").textContent = page.brand;
   document.title = `${page.brand} · Morning view`;
@@ -385,6 +436,7 @@ function render(page) {
       "Since" is the first day of the unbroken run, up to the latest day, past halfway from the old level to the new one.
       Drivers show what changed alongside a loss; they do not prove cause.</footer></div>`;
   wireAsk();
+  bringToLife($("root"));
 }
 
 /* ------------------------------------------------------------------- ask */
@@ -411,7 +463,7 @@ function rich(text) {
 }
 async function ask(question) {
   const btn = $("askbtn"), status = $("askstatus"), box = document.createElement("div");
-  box.className = "qa"; btn.disabled = true; status.textContent = "Looking at the data…";
+  box.className = "qa"; btn.disabled = true; status.textContent = "Looking at the data…"; status.classList.add("busy");
   try {
     const r = await fetch("/api/ask", {method: "POST", headers: {"Content-Type": "application/json"}, body: JSON.stringify({question, history: history.slice(-3)})});
     const body = await r.json();
@@ -426,7 +478,8 @@ async function ask(question) {
   } catch (e) {
     box.innerHTML = `<div class="q">${esc(question)}</div><div class="a error">${esc(e.message)}</div>`; status.textContent = "";
   }
-  $("answers").prepend(box); btn.disabled = false;
+  $("answers").prepend(box); btn.disabled = false; status.classList.remove("busy");
+  if (!still()) box.querySelectorAll(".a > div, .verdict, details.how").forEach((el, i) => rise(el, i * 120));
 }
 function wireAsk() {
   $("askform").addEventListener("submit", (e) => { e.preventDefault(); const q = $("q").value.trim(); if (q) { $("q").value = ""; ask(q); } });
