@@ -36,12 +36,10 @@ Each piece feeds the next.
 
 ```mermaid
 flowchart LR
-    mock["QuickShelf<br/>mock"] -->|crawl.py| raw[("Raw<br/>responses")]
-    raw -->|build.py| views[("Tables<br/>and views")]
-    views -->|check.py| trust[("Trust<br/>verdicts")]
-    views --> metrics["metrics.py"]
-    trust --> metrics
-    metrics --> page["Morning page"]
+    mock["QuickShelf<br/>mock"] --> crawl["crawl.py<br/>raw data"]
+    crawl --> build["build.py<br/>tables"]
+    build --> check["check.py<br/>trust"]
+    check --> page["server.py<br/>page"]
 ```
 
 The ask-box reads the same numbers as the page, and only through six typed tools.
